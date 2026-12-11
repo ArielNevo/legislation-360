@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { AccessGate } from './auth/AccessGate';
 import { App } from './ui/App';
+import { ErrorBoundary } from './ui/ErrorBoundary';
 import { StoreProvider, initRuntime } from './ui/store';
 import './assets/fonts/fonts.css';
 import './styles.css';
@@ -11,7 +12,9 @@ initRuntime().then(() => root.render(
   <StrictMode>
     <AccessGate>
       <StoreProvider>
-        <App />
+        <ErrorBoundary>
+          <App />
+        </ErrorBoundary>
       </StoreProvider>
     </AccessGate>
   </StrictMode>,

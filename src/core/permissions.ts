@@ -30,6 +30,11 @@ const TASK_OWNER_FIELDS = new Set(['status']);
  */
 export function canCreate(actor: Person, table: string, row: Record<string, unknown>, ctx: PermCtx): boolean {
   if (actor.active === false) return false;
+  // SEC (F2): read-only roles never create; a new row must set at least one field the actor may write
+  // (checked field by field in the Repository), so an empty create cannot slip past canWrite.
+  if (actor.role === 'management' || actor.role === 'ministry_viewer') return false;
+  if (!Object.keys(row).some((k) => !['id', 'version', 'created_at', 'updated_at', 'origin', 'deleted_at'].includes(k) && row[k] !== undefined)) return false;
+  if (table === 'measurement_cards' && actor.role !== 'admin' && row.author_id !== actor.id) return false;
   if (table === 'legislative_items') return actor.role === 'arrangements_lead' || actor.role === 'admin';
   if (table === 'confirmations') return row.person_id === actor.id || actor.role === 'admin';
   void ctx;
@@ -116,7 +121,8 @@ export function canWrite(
       }
       if (t === 'measurement_cards' || t === 'indicators' || t === 'indicator_targets') {
         if (itemId) return isMine(actor, item);
-        if (t === 'measurement_cards') return row.author_id === undefined || row.author_id === actor.id;
+        // SEC (F2): an author-less card is not "anyone's"; the author is set at creation (canCreate).
+        if (t === 'measurement_cards') return row.author_id === actor.id;
         // standalone topic card: the card's author edits its indicators
         const cardId = t === 'indicators' ? (row.card_id as string | undefined) : ctx.indicatorCard?.(row.indicator_id as string);
         return !!cardId && ctx.cardAuthor?.(cardId) === actor.id;
@@ -126,6 +132,11 @@ export function canWrite(
       return false;
     }
   }
+}
+
+/** SEC (F3): deletion is a privileged action, never a field edit. Undo of one's own creation is handled by the Repository. */
+export function canDelete(actor: Person): boolean {
+  return actor.active !== false && (actor.role === 'admin' || actor.role === 'arrangements_lead');
 }
 
 export function canApproveGate(actor: Person) {

@@ -30,6 +30,37 @@ export interface Store {
 const viaFor = (v: unknown, me: Person): AuditEntry['via'] =>
   v === 'ai_suggestion' && ['arrangements_lead', 'measurement_lead', 'admin'].includes(me.role) ? 'ai_suggestion' : v === 'import' && (me.role === 'arrangements_lead' || me.role === 'admin') ? 'import' : 'direct';
 const isTable = (t: unknown): t is TableName => typeof t === 'string' && (TABLE_NAMES as string[]).includes(t);
+/** SEC (F4): limits on what a client may send in one write. */
+export const MAX_STRING = 20000;
+const FIELD_RE = /^[a-z][a-z0-9_]{0,40}$/;
+/** Fields whose value is an object by design. Everything else is a primitive or an array of primitives. */
+const OBJECT_FIELDS = new Set(['origin', 'target_dates', 'benchmark', 'thresholds', 'identification', 'chain', 'proportionality', 'monitoring', 'roi', 'payload', 'decisions']);
+const kind = (v: unknown) => (v === null ? 'null' : Array.isArray(v) ? 'array' : typeof v);
+const deepSize = (v: unknown) => { try { return JSON.stringify(v)?.length ?? 0; } catch { return Infinity; } };
+
+/**
+ * Shape check for a patch or a new row, before it reaches the Repository: field names are plain identifiers,
+ * values are primitives (or arrays of primitives) unless the field is an object by design, strings are bounded,
+ * and a field keeps the JSON type it already has in that table (a title cannot become an object and crash the UI).
+ */
+export function shapeProblems(table: TableName, obj: Record<string, unknown>, data: Tables): string | null {
+  if (Object.getPrototypeOf(obj) !== Object.prototype && Object.getPrototypeOf(obj) !== null) return 'מבנה נתונים לא תקין';
+  if (deepSize(obj) > 200000) return 'הבקשה גדולה מדי';
+  const rows = (data[table] ?? []) as unknown as Record<string, unknown>[];
+  for (const [k, v] of Object.entries(obj)) {
+    if (!FIELD_RE.test(k)) return `שם שדה לא תקין: ${k.slice(0, 40)}`;
+    if (v === undefined || v === null) continue;
+    const kv = kind(v);
+    if (typeof v === 'string' && v.length > MAX_STRING) return `ערך ארוך מדי בשדה ${k}`;
+    if (typeof v === 'number' && !Number.isFinite(v)) return `מספר לא תקין בשדה ${k}`;
+    if (kv === 'object' && !OBJECT_FIELDS.has(k)) return `ערך לא תקין בשדה ${k}`;
+    if (kv === 'array' && !OBJECT_FIELDS.has(k) && (v as unknown[]).some((x) => x !== null && typeof x === 'object')) return `ערך לא תקין בשדה ${k}`;
+    const seen = rows.find((r) => r[k] !== undefined && r[k] !== null)?.[k];
+    if (seen !== undefined && kind(seen) !== kv && !(kv === 'string' && typeof seen === 'number') && !(kv === 'number' && typeof seen === 'string')) return `סוג ערך לא תקין בשדה ${k}`;
+  }
+  return null;
+}
+
 const bad = (message: string): OpResult => ({ ok: false, error: { type: 'bad_request', message } });
 
 /** Identity mapping: the runtime's verified identity (e-mail) → a person row. Kept outside the demo seed (no e-mails in code). */
@@ -52,7 +83,7 @@ export function handle(store: Store, op: Op, identity: string | null | undefined
   if (!me) return { ok: false, error: { type: 'unknown_user', message: 'המשתמש אינו מוכר במערכת. פנו למנהל המערכת.' } };
   if (!op || typeof op !== 'object') return bad('בקשה לא תקינה');
   // The server's business date travels with the snapshot, so the client never computes with a different 'today' (N1).
-  if (op.kind === 'snapshot') return { ok: true, me, data: visibleTables(data), audit, today };
+  if (op.kind === 'snapshot') return { ok: true, me, data: visibleTables(data), audit: visibleAudit(data, audit, me), today };
 
   let dirty = false;
   const repo = new MemoryRepository(data, { today, onChange: () => { dirty = true; } }, audit);
@@ -62,10 +93,12 @@ export function handle(store: Store, op: Op, identity: string | null | undefined
       case 'update':
         if (!isTable(op.table) || typeof op.id !== 'string' || typeof op.expectedVersion !== 'number' || !op.patch || typeof op.patch !== 'object') return bad('עדכון לא תקין');
         if ('id' in op.patch || 'version' in op.patch || 'created_at' in op.patch) return bad('אי אפשר לשנות שדות מערכת');
+        { const p = shapeProblems(op.table, op.patch, data); if (p) return bad(p); }
         row = repo.update(op.table, op.id, op.patch as never, op.expectedVersion, me, viaFor(op.via, me));
         break;
       case 'create':
-        if (!isTable(op.table) || !op.data || typeof op.data !== 'object') return bad('יצירה לא תקינה');
+        if (!isTable(op.table) || !op.data || typeof op.data !== 'object' || Array.isArray(op.data)) return bad('יצירה לא תקינה');
+        { const p = shapeProblems(op.table, op.data, data); if (p) return bad(p); }
         row = repo.create(op.table, op.data as NewRow<typeof op.table>, me, viaFor(op.via, me));
         break;
       case 'delete':
@@ -84,8 +117,21 @@ export function handle(store: Store, op: Op, identity: string | null | undefined
     return { ok: true, me, row, auditIds };
   } catch (e) {
     const type: ErrorType = e instanceof ConflictError ? 'conflict' : e instanceof PermissionError ? 'permission' : e instanceof ValidationError ? 'validation' : 'error';
+    // SEC (F4): known business errors carry a user-facing Hebrew message; anything else is logged, never echoed.
+    if (type === 'error') { console.error('handle failed', e); return { ok: false, error: { type, message: 'אירעה שגיאה בשרת. השינוי לא נשמר.' } }; }
     return { ok: false, error: { type, message: e instanceof Error ? e.message : String(e) } };
   }
+}
+
+/**
+ * SEC (F9): the audit log a client receives. Entries about soft-deleted rows stay on the server
+ * (admin sees everything); everyone else gets the trail of rows they can still see.
+ */
+function visibleAudit(data: Tables, audit: AuditEntry[], me: Person): AuditEntry[] {
+  if (me.role === 'admin') return audit;
+  const deleted = new Set<string>();
+  for (const t of TABLE_NAMES) for (const r of (data[t] ?? []) as { id: string; deleted_at?: string }[]) if (r.deleted_at) deleted.add(`${t}:${r.id}`);
+  return audit.filter((e) => !deleted.has(`${e.table}:${e.row_id}`));
 }
 
 /** Rows a client receives. Soft-deleted rows stay on the server for the audit trail. */

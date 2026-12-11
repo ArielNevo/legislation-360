@@ -257,7 +257,7 @@ export interface AuditEntry {
   field: string;
   old_value: unknown;
   new_value: unknown;
-  via: 'direct' | 'import' | 'ai_suggestion' | 'sync' | 'undo';
+  via: 'direct' | 'import' | 'ai_suggestion' | 'sync' | 'undo' | 'delete';
 }
 
 export interface Tables {

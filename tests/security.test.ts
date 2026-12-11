@@ -1,3 +1,4 @@
+/// <reference types="node" />
 import { describe, expect, it } from 'vitest';
 import { generateKeyPairSync, sign } from 'node:crypto';
 import { verifyIapJwt, type JwkSet } from '../server/http/iap';
@@ -46,5 +47,119 @@ describe('stored links', () => {
     const repo = new MemoryRepository(t, { today: DEMO_TODAY, now: () => '2026-12-11T09:00:00.000Z' });
     const lead = t.people.find((p) => p.role === 'arrangements_lead')!;
     expect(() => repo.create('documents', { item_id: 'it01', kind: 'memo', title: 'x', url: 'javascript:alert(document.cookie)' } as never, lead)).toThrow();
+  });
+});
+
+// ---- Findings of the independent security review (F2–F9) ----
+import { handle, type Store } from '../src/core/server';
+import { toCSV } from '../src/ui/kit';
+import { UNDO_MAX_IDS } from '../src/core/repository';
+import type { AuditEntry, Person, Tables } from '../src/core/types';
+
+function world() {
+  const t = buildSeed();
+  const repo = new MemoryRepository(t, { today: DEMO_TODAY, now: () => '2026-12-11T09:00:00.000Z' });
+  const by = (role: Person['role']) => t.people.find((p) => p.role === role)!;
+  const item = t.legislative_items.find((i) => i.lead_referent_id)!;
+  const ref = t.people.find((p) => p.id === item.lead_referent_id)!;
+  return { t, repo, by, item, ref, lead: by('arrangements_lead'), mgmt: by('management'), admin: by('admin') };
+}
+
+describe('F2 create is deny-by-default', () => {
+  it('read-only roles create nothing, and an empty row never skips the field checks', () => {
+    const w = world();
+    for (const table of ['people', 'cycles', 'documents', 'tasks', 'measurement_cards'] as const) expect(() => w.repo.create(table, {} as never, w.mgmt)).toThrow();
+    expect(() => w.repo.create('people', {} as never, w.ref)).toThrow();
+    expect(() => w.repo.create('cycles', {} as never, w.lead)).toThrow();
+  });
+  it('a measurement card is born with its author; an author-less card cannot be claimed', () => {
+    const w = world();
+    expect(() => w.repo.create('measurement_cards', { title: 'x' } as never, w.ref)).toThrow();
+    const other = w.t.people.find((p) => p.role === 'referent' && p.id !== w.ref.id)!;
+    expect(() => w.repo.create('measurement_cards', { title: 'x', author_id: other.id } as never, w.ref)).toThrow();
+  });
+});
+
+describe('F3 deletion is privileged', () => {
+  it('a referent cannot soft-delete their own item or a child row, by patch or by delete', () => {
+    const w = world();
+    const task = w.repo.create('tasks', { item_id: w.item.id, title: 'בדיקה', owner_id: w.ref.id, due: DEMO_TODAY, status: 'open', source: 'manual' } as never, w.ref);
+    expect(() => w.repo.update('tasks', task.id, { deleted_at: 'x' } as never, task.version, w.ref)).toThrow(/הרשאה/);
+    expect(() => w.repo.softDelete('tasks', task.id, task.version, w.ref)).toThrow(/הרשאה/);
+    expect(() => w.repo.update('legislative_items', w.item.id, { deleted_at: 'x' } as never, w.item.version, w.ref)).toThrow();
+    w.repo.softDelete('tasks', task.id, task.version, w.lead);
+    expect(w.repo.get('tasks', task.id)).toBeUndefined();
+  });
+  it('undo of your own creation still removes the row', () => {
+    const w = world();
+    const task = w.repo.create('tasks', { item_id: w.item.id, title: 'בדיקה', owner_id: w.ref.id, due: DEMO_TODAY, status: 'open', source: 'manual' } as never, w.ref);
+    w.repo.undo(w.repo.lastAuditIds(), w.ref);
+    expect(w.repo.get('tasks', task.id)).toBeUndefined();
+  });
+});
+
+describe('F6 undo limits', () => {
+  it('refuses oversized lists and other people\'s changes', () => {
+    const w = world();
+    expect(() => w.repo.undo(Array.from({ length: UNDO_MAX_IDS + 1 }, (_, i) => `aud_${i}`), w.ref)).toThrow();
+    w.repo.update('legislative_items', w.item.id, { notes: 'x' } as never, w.item.version, w.lead);
+    const ids = w.repo.lastAuditIds();
+    expect(() => w.repo.undo(ids, w.ref)).toThrow(/הרשאה/);
+    w.repo.undo(ids, w.lead);
+  });
+});
+
+describe('F7 provenance on update', () => {
+  it('origin changes only on the import path', () => {
+    const w = world();
+    expect(() => w.repo.update('legislative_items', w.item.id, { notes: 'x', origin: { notes: { source: 'fake', row: 1 } } } as never, w.item.version, w.lead)).toThrow(/הרשאה/);
+  });
+});
+
+function srv() {
+  let saved = JSON.stringify({ data: buildSeed(), audit: [] as AuditEntry[] });
+  const store: Store = { load: () => JSON.parse(saved), save: (data: Tables, audit: AuditEntry[]) => { saved = JSON.stringify({ data, audit }); } };
+  const t = buildSeed();
+  const item = t.legislative_items.find((i) => i.lead_referent_id)!;
+  const dir = { 'lead@example.test': t.people.find((p) => p.role === 'arrangements_lead')!.id, 'ref@example.test': item.lead_referent_id!, 'admin@example.test': t.people.find((p) => p.role === 'admin')!.id };
+  return { item, call: (op: Parameters<typeof handle>[1], who: string) => handle(store, op, who, dir, DEMO_TODAY) };
+}
+
+describe('F4 shape checks at the server boundary', () => {
+  it('rejects objects in plain fields, type changes, odd field names and oversized strings', () => {
+    const s = srv();
+    const upd = (patch: Record<string, unknown>) => s.call({ kind: 'update', table: 'legislative_items', id: s.item.id, patch, expectedVersion: s.item.version }, 'ref@example.test');
+    expect(upd({ title: { x: 1 } })).toMatchObject({ ok: false, error: { type: 'bad_request' } });
+    expect(upd({ title: ['a'] })).toMatchObject({ ok: false, error: { type: 'bad_request' } });
+    expect(upd({ __proto__x: 1 })).toMatchObject({ ok: false, error: { type: 'bad_request' } });
+    expect(upd({ notes: 'x'.repeat(20001) })).toMatchObject({ ok: false, error: { type: 'bad_request' } });
+    expect(upd({ pages_total: Infinity })).toMatchObject({ ok: false });
+    expect(s.call({ kind: 'create', table: 'tasks', data: [] as never }, 'lead@example.test')).toMatchObject({ ok: false, error: { type: 'bad_request' } });
+  });
+  it('unexpected server errors are not echoed to the client', () => {
+    const s = srv();
+    const r = s.call({ kind: 'update', table: 'legislative_items', id: 'nope', patch: { notes: 'x' }, expectedVersion: 1 }, 'lead@example.test');
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error.message).not.toMatch(/TypeError|at |\.ts/);
+  });
+});
+
+describe('F9 audit visibility', () => {
+  it('entries of deleted rows reach only the admin', () => {
+    const s = srv();
+    const c = s.call({ kind: 'create', table: 'tasks', data: { item_id: s.item.id, title: 'סוד', owner_id: s.item.lead_referent_id, due: DEMO_TODAY, status: 'open', source: 'manual' } }, 'lead@example.test');
+    expect(c.ok).toBe(true);
+    const row = (c as { row: { id: string; version: number } }).row;
+    expect(s.call({ kind: 'delete', table: 'tasks', id: row.id, expectedVersion: row.version }, 'lead@example.test').ok).toBe(true);
+    const seen = (who: string) => { const r = s.call({ kind: 'snapshot' }, who); return r.ok ? r.audit!.some((e) => e.row_id === row.id) : null; };
+    expect(seen('ref@example.test')).toBe(false);
+    expect(seen('admin@example.test')).toBe(true);
+  });
+});
+
+describe('F8 CSV export', () => {
+  it('quotes CR, LF, quotes and commas, and neutralises formulas', () => {
+    expect(toCSV([['a\rb']])).toBe('"a\rb"');
+    expect(toCSV([['=1+1', 'x,y', 'say "hi"']])).toBe(`'=1+1,"x,y","say ""hi"""`);
   });
 });

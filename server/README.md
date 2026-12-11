@@ -14,7 +14,7 @@ Enabling production is a separately approved scope (backend + identity), per the
 ## Run locally
 ```bash
 VITE_RUNTIME=http npm run build && npm run build:server
-ALLOW_SEED=1 DEV_IDENTITY=lead@example.test \
+DEV=1 ALLOW_SEED=1 DEV_IDENTITY=lead@example.test \
 USER_DIRECTORY='{"lead@example.test":"p01","ref@example.test":"p04"}' npm run start:server   # http://localhost:8080
 ```
 
@@ -25,7 +25,8 @@ USER_DIRECTORY='{"lead@example.test":"p01","ref@example.test":"p04"}' npm run st
 | `DATA_FILE` | JSON store path (local/dev only). |
 | `ALLOW_SEED=1` | Seed fictional demo data when the store is empty. Never in production. |
 | `IAP_AUDIENCE` | **Required in production.** The IAP audience (`/projects/<number>/global/backendServices/<id>`). The server verifies the signed `x-goog-iap-jwt-assertion` (ES256, Google keys from `www.gstatic.com`, issuer, audience, expiry) and takes the user from its `email` claim. Unset → every API call is refused (fail closed). |
-| `DEV_IDENTITY` | Pretend identity for local runs. **Ignored when `NODE_ENV=production`.** |
+| `DEV` | `1` = local development: accepts the plain IAP e-mail header or `DEV_IDENTITY` without verification. Without it (and always in production) only a verified IAP JWT is accepted. |
+| `DEV_IDENTITY` | Pretend identity for local runs. **Used only with `DEV=1`; ignored when `NODE_ENV=production`.** |
 | `APP_TODAY` | Fixed "today". Default: the real date in Israel when `NODE_ENV=production`, otherwise the demo date. |
 
 ## Before production (open items, not done)

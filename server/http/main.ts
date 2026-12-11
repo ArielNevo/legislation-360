@@ -19,6 +19,7 @@ import type { AuditEntry, Tables } from '../../src/core/types';
 
 const PORT = Number(process.env.PORT ?? 8080);
 const PROD = process.env.NODE_ENV === 'production';
+const DEV = !PROD && process.env.DEV === '1';
 const STATIC_DIR = resolve(process.env.STATIC_DIR ?? 'dist');
 const DATA_FILE = resolve(process.env.DATA_FILE ?? 'data/l360.json');
 // e-mail → person id. Lives outside the repository (mounted secret / env), never in code.
@@ -58,6 +59,9 @@ async function identity(req: IncomingMessage): Promise<string | null> {
     const jwt = req.headers['x-goog-iap-jwt-assertion'];
     return verifyIapJwt(typeof jwt === 'string' ? jwt : undefined, IAP_AUDIENCE, iapKeys).catch(() => null);
   }
+  // SEC (F12): unverified identities are accepted only in an explicit local-development run (DEV=1).
+  // A deployment that forgets NODE_ENV=production therefore fails closed instead of trusting a header.
+  if (!DEV) return null;
   const iap = req.headers['x-goog-authenticated-user-email'];
   if (typeof iap === 'string') return iap.replace(/^accounts\.google\.com:/, '');
   return process.env.DEV_IDENTITY ?? null;

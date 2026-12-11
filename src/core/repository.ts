@@ -1,6 +1,6 @@
 import type { AuditEntry, Origin, Person, Role, Row, TableName, Tables } from './types';
 import { TABLE_NAMES } from './types';
-import { canCreate, canWrite, ctxFromTables, ROLE_LABELS } from './permissions';
+import { canCreate, canDelete, canWrite, ctxFromTables, ROLE_LABELS } from './permissions';
 import { ValidationError, validateWrite } from './validation';
 
 export class ConflictError extends Error {
@@ -41,6 +41,9 @@ export interface Repository {
 }
 
 const SYSTEM_FIELDS = new Set(['id', 'version', 'created_at', 'updated_at', 'origin', 'deleted_at']);
+
+/** SEC (F6): an undo request is one user action; a bigger list is refused (no O(n·m) work for the server). */
+export const UNDO_MAX_IDS = 200;
 
 const ID_RE = /^[a-z]{2,4}_[a-z0-9]{4,24}$/;
 
@@ -99,6 +102,10 @@ export class MemoryRepository implements Repository {
     const p = patch as Record<string, unknown>;
     // Identity and system timestamps are never patched (N2): renaming a row would orphan its children.
     for (const f of ['id', 'version', 'created_at', 'updated_at']) if (f in p) throw new PermissionError(actor.role, table, f);
+    // SEC (F3): deleted_at is set only by softDelete (privileged) or by undo of the actor's own creation — never by a patch.
+    if ('deleted_at' in p && via !== 'undo' && via !== 'delete') throw new PermissionError(actor.role, table, 'deleted_at');
+    // SEC (F7): provenance changes only on the import path, as on create.
+    if ('origin' in p && via !== 'import') throw new PermissionError(actor.role, table, 'origin');
     // Permission before version: an unauthorised caller gets 403, never the current row version (409).
     const ctx0 = ctxFromTables(this.data);
     for (const f of Object.keys(p)) if (!SYSTEM_FIELDS.has(f) && !canWrite(actor, table, f, row as unknown as Record<string, unknown>, p[f], ctx0)) throw new PermissionError(actor.role, table, f);
@@ -147,11 +154,16 @@ export class MemoryRepository implements Repository {
   }
 
   softDelete(table: TableName, id: string, expectedVersion: number, actor: Person) {
-    this.update(table, id, { deleted_at: this.now() } as never, expectedVersion, actor);
+    if (!canDelete(actor)) throw new PermissionError(actor.role, table, 'deleted_at');
+    this.update(table, id, { deleted_at: this.now() } as never, expectedVersion, actor, 'delete');
   }
 
   undo(auditIds: string[], actor: Person) {
-    const entries = this.log.filter((e) => auditIds.includes(e.id)).reverse();
+    if (auditIds.length > UNDO_MAX_IDS) throw new ValidationError([`אפשר לבטל עד ${UNDO_MAX_IDS} שינויים בפעולה אחת`]);
+    const wanted = new Set(auditIds);
+    const entries = this.log.filter((e) => wanted.has(e.id)).reverse();
+    // SEC (F6): a user undoes only their own changes (admin: any).
+    if (actor.role !== 'admin' && entries.some((e) => e.actor_id !== actor.id)) throw new PermissionError(actor.role, 'audit', 'undo');
     const byRow = new Map<string, { table: TableName; id: string; patch: Record<string, unknown> }>();
     for (const e of entries) {
       const key = `${e.table}:${e.row_id}`;

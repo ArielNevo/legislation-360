@@ -1,3 +1,4 @@
+/// <reference types="node" />
 // Identity-Aware Proxy JWT verification (production identity).
 //
 // Behind IAP every request carries `x-goog-iap-jwt-assertion`, an ES256 JWT signed by Google.

@@ -1,7 +1,9 @@
 // ⚠ SCAFFOLD — NOT VERIFIED in a real Apps Script project. Pilot runtime (see gas/README.md).
 //
-// Identity: Session.getActiveUser().getEmail() — requires the web app to run "as the user accessing it"
-// inside the ministry's Workspace domain. The client never sends who it is.
+// Identity: Session.getActiveUser().getEmail(). SEC (F1): the web app runs as the DEPLOYING account
+// (executeAs USER_DEPLOYING, access DOMAIN). Users get NO access to the database sheet: if they could edit it
+// they could bypass every server-side check by editing cells directly. Inside one Workspace domain
+// getActiveUser() still returns the signed-in user's e-mail. The client never sends who it is.
 // Storage: a Google Sheet (DB_SPREADSHEET_ID), hidden "db" tab, one cell-chunked JSON row per table plus the
 // audit log (see sheetStore_). All calls are serialised with LockService.
 
@@ -34,13 +36,15 @@ function sheetStore_() {
   return {
     load: function () {
       var values = sh.getDataRange().getValues();
-      if (values.length <= 1 && PropertiesService.getScriptProperties().getProperty('ALLOW_SEED') === '1') {
+      var props = PropertiesService.getScriptProperties();
+      // SEC (F12): demo data is seeded only into an explicit demo copy (ALLOW_SEED=1 AND a pinned APP_TODAY).
+      if (values.length <= 1 && props.getProperty('ALLOW_SEED') === '1' && props.getProperty('APP_TODAY')) {
         return { data: L360.buildSeed(), audit: [] };
       }
       var out = { data: {}, audit: [] };
       values.forEach(function (r) {
         if (!r[0]) return;
-        var json = r.slice(1).join('');
+        var json = r.slice(1).map(unchunk_).join('');
         if (r[0] === '__audit') out.audit = JSON.parse(json || '[]');
         else out.data[r[0]] = JSON.parse(json || '[]');
       });
@@ -52,9 +56,13 @@ function sheetStore_() {
       var width = rows.reduce(function (m, r) { return Math.max(m, r.length); }, 1);
       rows = rows.map(function (r) { while (r.length < width) r.push(''); return r; });
       sh.clearContents();
-      sh.getRange(1, 1, rows.length, width).setValues(rows);
+      // SEC (F5): plain-text cells, and every chunk carries a fixed prefix, so a chunk that happens to start
+      // with = + - @ is never parsed as a formula or a number by Sheets.
+      sh.getRange(1, 1, rows.length, width).setNumberFormat('@').setValues(rows);
     },
   };
 }
 
-function chunks_(s, n) { var out = []; for (var i = 0; i < s.length; i += n) out.push(s.slice(i, i + n)); return out.length ? out : ['']; }
+var CHUNK_PREFIX = 'j:';
+function chunks_(s, n) { var out = []; for (var i = 0; i < s.length; i += n) out.push(CHUNK_PREFIX + s.slice(i, i + n)); return out.length ? out : [CHUNK_PREFIX]; }
+function unchunk_(c) { c = String(c); return c.indexOf(CHUNK_PREFIX) === 0 ? c.slice(CHUNK_PREFIX.length) : c === '' ? '' : (function () { throw new Error('תא לא תקין בגיליון הנתונים'); })(); }

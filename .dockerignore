@@ -5,3 +5,14 @@ gas/dist
 data
 qa/evidence
 .git
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+credentials*.json
+service-account*.json
+.clasprc.json
+.githooks
+qa/e2e/out

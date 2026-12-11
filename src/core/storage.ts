@@ -20,7 +20,17 @@ export function readJSON<T>(key: string, fallback: T): T {
   }
 }
 
+/**
+ * SEC (F11): in the pilot/production runtimes (shared work computers, real data) the browser keeps no
+ * usage or research data. Telemetry, feedback and study answers are demo-only until a server-side
+ * channel with its own privacy review exists.
+ */
+const REMOTE = (() => { try { const r = (import.meta as { env?: Record<string, string> }).env?.VITE_RUNTIME; return r === 'gas' || r === 'http'; } catch { return false; } })();
+export const LOCAL_ONLY_KEYS = new Set(['l360.telemetry', 'l360.feedback', 'l360.study', 'l360.db']);
+export const localDataAllowed = (key: string) => !REMOTE || !LOCAL_ONLY_KEYS.has(key);
+
 export function writeJSON(key: string, value: unknown): boolean {
+  if (!localDataAllowed(key)) return false;
   try {
     store()?.setItem(ok(key), JSON.stringify(value));
     return true;
