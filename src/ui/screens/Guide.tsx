@@ -55,7 +55,7 @@ export default function Guide() {
           <ol style={{ paddingInlineStart: 20, margin: 0 }}>
             {CHAPTERS.map(([h, p, t]) => (
               <li key={h} style={{ marginBottom: 10 }}>
-                <button type="button" className="link-btn" onClick={() => window.dispatchEvent(new CustomEvent('l360:seek', { detail: t }))} aria-label={`${h} — מעבר לדקה ${fmtTime(t)} בסרטון`}>
+                <button type="button" className="link-btn" onClick={() => window.dispatchEvent(new CustomEvent('l360:seek', { detail: t }))} title={`מעבר ל-${fmtTime(t)} בסרטון`}>
                   <span className="num">{fmtTime(t)}</span> <b>{h}.</b>
                 </button> {p}
               </li>

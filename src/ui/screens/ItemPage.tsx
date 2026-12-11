@@ -60,7 +60,7 @@ export function ItemPage({ id, anchor }: { id: string; anchor?: string }) {
         <button className="ghost" onClick={() => setQuick(true)}><Icon name="pen" />עריכה מהירה</button>
       </PageHead>
 
-      <div className="stepper" aria-label="שלבי ההליך" style={{ marginBottom: 18 }}>
+      <div className="stepper" role="group" tabIndex={0} aria-label="שלבי ההליך" style={{ marginBottom: 18 }}>
         {t.procedure_stages.map((s) => <span key={s.id} className={s.order < (stage?.order ?? 0) ? 'done' : s.id === item.stage_id ? 'now' : ''} aria-current={s.id === item.stage_id ? 'step' : undefined}>{s.order}. {s.name}</span>)}
       </div>
 

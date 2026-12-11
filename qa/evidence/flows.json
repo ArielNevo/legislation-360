@@ -1,0 +1,90 @@
+{
+ "at": "2026-12-11T21:20:55.683Z",
+ "results": [
+  {
+   "name": "landing for \"מתכלל חוק ההסדרים\" → #/dashboard",
+   "ok": true,
+   "detail": "/dashboard"
+  },
+  {
+   "name": "landing for \"רפרנט\" → #/mine",
+   "ok": true,
+   "detail": "/mine"
+  },
+  {
+   "name": "landing for \"מבנה חקיקה\" → #/mine",
+   "ok": true,
+   "detail": "/mine"
+  },
+  {
+   "name": "landing for \"מתכלל הבניית החקיקה\" → #/drafting",
+   "ok": true,
+   "detail": "/drafting"
+  },
+  {
+   "name": "landing for \"אחראי מדידה\" → #/effectiveness",
+   "ok": true,
+   "detail": "/effectiveness"
+  },
+  {
+   "name": "landing for \"הנהלה\" → #/dashboard",
+   "ok": true,
+   "detail": "/dashboard"
+  },
+  {
+   "name": "landing for \"מנהל מערכת\" → #/admin",
+   "ok": true,
+   "detail": "/admin"
+  },
+  {
+   "name": "no page errors while switching roles",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "dashboard \"critical\" KPI equals items listed under the critical filter",
+   "ok": true,
+   "detail": "KPI 17, list 17"
+  },
+  {
+   "name": "\"my work\" nav badge matches the my-work summary",
+   "ok": true,
+   "detail": "badge 5; lede \"5 חריגים אצלך · 4 משימות פתוחות · 0 פריטים לאשרור היום\""
+  },
+  {
+   "name": "first Tab stop is the skip link",
+   "ok": true,
+   "detail": "דילוג לתוכן הראשי"
+  },
+  {
+   "name": "skip link moves focus into main",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "critical KPI reachable by Tab and opens with Enter",
+   "ok": true,
+   "detail": "/items?sev=critical"
+  },
+  {
+   "name": "focus is visible or moved to the page heading after navigation",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "marking a task done removes it, and undo brings it back",
+   "ok": true,
+   "detail": "4 → 3 → 4"
+  },
+  {
+   "name": "referent on another referent's item (#/item/it07) cannot save edits",
+   "ok": true,
+   "detail": "quick edit opens with 0 editable fields"
+  },
+  {
+   "name": "header shows the demo date even when the clock says 2030",
+   "ok": true,
+   "detail": "11.12.2026"
+  }
+ ]
+}

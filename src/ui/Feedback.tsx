@@ -27,7 +27,7 @@ export function Feedback({ screen }: { screen: string }) {
         }}>
           <p className="muted small">המשוב נשמר עם התפקיד והמסך בלבד, בלי שם, ואינו נשלח לשום מקום.</p>
           <div className="chips" role="radiogroup" aria-label="סוג המשוב">
-            {['לא ברור', 'חסר מידע', 'תקלה', 'רעיון'].map((k) => <button type="button" key={k} className="chip" role="radio" aria-checked={kind === k} aria-pressed={kind === k} onClick={() => setKind(k)}>{k}</button>)}
+            {['לא ברור', 'חסר מידע', 'תקלה', 'רעיון'].map((k) => <button type="button" key={k} className="chip" role="radio" aria-checked={kind === k} onClick={() => setKind(k)}>{k}</button>)}
           </div>
           <Field label="מה קרה?"><textarea value={text} onChange={(e) => setText(e.target.value)} autoFocus /></Field>
         </Modal>

@@ -4,7 +4,7 @@
    Status colours come only from src/config/statuses.ts tones (one meaning per colour). */
 :root {
   --paper: #f6f3ec; --paper-2: #eee9dd; --paper-3: #e4ddcc; --card: #ffffff;
-  --ink: #14161a; --ink-2: #3b4048; --mute: #646a75; --line: #ddd6c6; --line-2: #cdc4ae;
+  --ink: #14161a; --ink-2: #3b4048; --mute: #585e68; --line: #ddd6c6; --line-2: #cdc4ae;
   --signal: #2b3cff; --signal-2: #1f2cc4; --signal-soft: #e6e8ff;
   /* tones */
   --critical: #b3123a; --critical-soft: #fde8ee; --critical-ink: #8f1f3a;
@@ -193,7 +193,7 @@ table.t { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 
 .chip { font: inherit; font-size: 14px; padding: 4px 12px; border-radius: var(--r-pill); border: 1px solid var(--line-2); background: var(--card);
   color: var(--ink-2); cursor: pointer; min-height: 32px; display: inline-flex; gap: 6px; align-items: center; }
 .chip:hover { border-color: var(--ink); background: var(--card); color: var(--ink); }
-.chip[aria-pressed=true] { background: var(--ink); color: #fff; border-color: var(--ink); }
+.chip[aria-pressed=true], .chip[aria-checked=true] { background: var(--ink); color: #fff; border-color: var(--ink); }
 .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 18px; overflow-x: auto; }
 .tabs button { background: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0; color: var(--mute); padding: 10px 14px; min-height: 44px; }
 .tabs button:hover { background: none; color: var(--ink); }

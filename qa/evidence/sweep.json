@@ -1,0 +1,655 @@
+{
+ "at": "2026-12-11T21:19:45.656Z",
+ "base": "http://localhost:4180/",
+ "foreignKeys": [],
+ "results": [
+  {
+   "viewport": "1440",
+   "route": "dashboard",
+   "h1": "כל חוק ההסדרים, במקום אחד — ומה הוא השיג בפועל",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "1440",
+   "route": "mine",
+   "h1": "העבודה של נועה",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "1440",
+   "route": "items",
+   "h1": "כל הפריטים",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "1440",
+   "route": "item/it01",
+   "h1": "רפורמה בייבוא מוצרי חלב",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "1440",
+   "route": "item/law3",
+   "h1": "הוראת שעה: הנחה באגרות לעסקים קטנים (דמה)",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "1440",
+   "route": "coordination",
+   "h1": "תיאומים",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "1440",
+   "route": "drafting",
+   "h1": "הבניית חקיקה",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "1440",
+   "route": "timeline",
+   "h1": "לוח זמנים",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "1440",
+   "route": "effectiveness",
+   "h1": "שערים ומדדים",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "1440",
+   "route": "wizard",
+   "h1": "אשף כרטיס מדידה",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "1440",
+   "route": "wizard?card=mc1",
+   "h1": "אשף כרטיס מדידה",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "1440",
+   "route": "in-force",
+   "h1": "חוקים שנכנסו לתוקף",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "1440",
+   "route": "guide",
+   "h1": "סרטון ומדריך",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "1440",
+   "route": "glossary",
+   "h1": "מילון מונחים",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "1440",
+   "route": "metrics",
+   "h1": "מילון מדדים",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "1440",
+   "route": "intake",
+   "h1": "קליטת נתונים",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "1440",
+   "route": "ai",
+   "h1": "הצעות לאישור",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "1440",
+   "route": "admin",
+   "h1": "ניהול המערכת",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "1024",
+   "route": "dashboard",
+   "h1": "כל חוק ההסדרים, במקום אחד — ומה הוא השיג בפועל",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "1024",
+   "route": "mine",
+   "h1": "העבודה של נועה",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "1024",
+   "route": "items",
+   "h1": "כל הפריטים",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "1024",
+   "route": "item/it01",
+   "h1": "רפורמה בייבוא מוצרי חלב",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "1024",
+   "route": "item/law3",
+   "h1": "הוראת שעה: הנחה באגרות לעסקים קטנים (דמה)",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "1024",
+   "route": "coordination",
+   "h1": "תיאומים",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "1024",
+   "route": "drafting",
+   "h1": "הבניית חקיקה",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "1024",
+   "route": "timeline",
+   "h1": "לוח זמנים",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "1024",
+   "route": "effectiveness",
+   "h1": "שערים ומדדים",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "1024",
+   "route": "wizard",
+   "h1": "אשף כרטיס מדידה",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "1024",
+   "route": "wizard?card=mc1",
+   "h1": "אשף כרטיס מדידה",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "1024",
+   "route": "in-force",
+   "h1": "חוקים שנכנסו לתוקף",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "1024",
+   "route": "guide",
+   "h1": "סרטון ומדריך",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "1024",
+   "route": "glossary",
+   "h1": "מילון מונחים",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "1024",
+   "route": "metrics",
+   "h1": "מילון מדדים",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "1024",
+   "route": "intake",
+   "h1": "קליטת נתונים",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "1024",
+   "route": "ai",
+   "h1": "הצעות לאישור",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "1024",
+   "route": "admin",
+   "h1": "ניהול המערכת",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "768",
+   "route": "dashboard",
+   "h1": "כל חוק ההסדרים, במקום אחד — ומה הוא השיג בפועל",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "768",
+   "route": "mine",
+   "h1": "העבודה של נועה",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "768",
+   "route": "items",
+   "h1": "כל הפריטים",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "768",
+   "route": "item/it01",
+   "h1": "רפורמה בייבוא מוצרי חלב",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "768",
+   "route": "item/law3",
+   "h1": "הוראת שעה: הנחה באגרות לעסקים קטנים (דמה)",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "768",
+   "route": "coordination",
+   "h1": "תיאומים",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "768",
+   "route": "drafting",
+   "h1": "הבניית חקיקה",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "768",
+   "route": "timeline",
+   "h1": "לוח זמנים",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "768",
+   "route": "effectiveness",
+   "h1": "שערים ומדדים",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "768",
+   "route": "wizard",
+   "h1": "אשף כרטיס מדידה",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "768",
+   "route": "wizard?card=mc1",
+   "h1": "אשף כרטיס מדידה",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "768",
+   "route": "in-force",
+   "h1": "חוקים שנכנסו לתוקף",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "768",
+   "route": "guide",
+   "h1": "סרטון ומדריך",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "768",
+   "route": "glossary",
+   "h1": "מילון מונחים",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "768",
+   "route": "metrics",
+   "h1": "מילון מדדים",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "768",
+   "route": "intake",
+   "h1": "קליטת נתונים",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "768",
+   "route": "ai",
+   "h1": "הצעות לאישור",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "768",
+   "route": "admin",
+   "h1": "ניהול המערכת",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "390",
+   "route": "dashboard",
+   "h1": "כל חוק ההסדרים, במקום אחד — ומה הוא השיג בפועל",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "390",
+   "route": "mine",
+   "h1": "העבודה של נועה",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "390",
+   "route": "items",
+   "h1": "כל הפריטים",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "390",
+   "route": "item/it01",
+   "h1": "רפורמה בייבוא מוצרי חלב",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "390",
+   "route": "item/law3",
+   "h1": "הוראת שעה: הנחה באגרות לעסקים קטנים (דמה)",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "390",
+   "route": "coordination",
+   "h1": "תיאומים",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "390",
+   "route": "drafting",
+   "h1": "הבניית חקיקה",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "390",
+   "route": "timeline",
+   "h1": "לוח זמנים",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "390",
+   "route": "effectiveness",
+   "h1": "שערים ומדדים",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "390",
+   "route": "wizard",
+   "h1": "אשף כרטיס מדידה",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "390",
+   "route": "wizard?card=mc1",
+   "h1": "אשף כרטיס מדידה",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "390",
+   "route": "in-force",
+   "h1": "חוקים שנכנסו לתוקף",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "390",
+   "route": "guide",
+   "h1": "סרטון ומדריך",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "390",
+   "route": "glossary",
+   "h1": "מילון מונחים",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "390",
+   "route": "metrics",
+   "h1": "מילון מדדים",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "390",
+   "route": "intake",
+   "h1": "קליטת נתונים",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "390",
+   "route": "ai",
+   "h1": "הצעות לאישור",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "390",
+   "route": "admin",
+   "h1": "ניהול המערכת",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  }
+ ]
+}

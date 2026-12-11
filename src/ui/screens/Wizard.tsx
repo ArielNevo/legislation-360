@@ -65,8 +65,8 @@ function Start({ initialItem, onOpen }: { initialItem?: string; onOpen: (id: str
       <div className="grid c2">
         <Card title="כרטיס חדש">
           <div className="chips" role="radiogroup" aria-label="על מה הכרטיס" style={{ marginBottom: 14 }}>
-            <button type="button" className="chip" role="radio" aria-checked={mode === 'topic'} aria-pressed={mode === 'topic'} onClick={() => setMode('topic')}>נושא חופשי</button>
-            <button type="button" className="chip" role="radio" aria-checked={mode === 'item'} aria-pressed={mode === 'item'} onClick={() => setMode('item')}>פריט חקיקה קיים</button>
+            <button type="button" className="chip" role="radio" aria-checked={mode === 'topic'} onClick={() => setMode('topic')}>נושא חופשי</button>
+            <button type="button" className="chip" role="radio" aria-checked={mode === 'item'} onClick={() => setMode('item')}>פריט חקיקה קיים</button>
           </div>
           <form onSubmit={(e) => { e.preventDefault(); create(); }} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
             {mode === 'item' ? (
@@ -327,7 +327,7 @@ function Coverage({ inds }: { inds: Indicator[] }) {
   const core = inds.filter((i) => i.core).length;
   return (
     <div>
-      <div className="stepper" aria-label="כיסוי שרשרת האפקט">
+      <div className="stepper" role="group" tabIndex={0} aria-label="כיסוי שרשרת האפקט">
         {INDICATOR_ORDER.map((ty) => {
           const n = inds.filter((i) => i.type === ty).length;
           return <span key={ty} className={n ? 'done' : ''}>{INDICATOR_TYPES[ty].label}: {n}</span>;

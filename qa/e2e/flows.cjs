@@ -1,0 +1,141 @@
+// QA flows (Chromium): role landing pages, cross-screen number consistency, keyboard-only navigation,
+// undo, and negative authorization through the UI. Usage: node qa/e2e/flows.cjs
+const { chromium } = require('playwright');
+const fs = require('fs');
+const path = require('path');
+const BASE = process.env.BASE ?? 'http://localhost:4180/';
+const results = [];
+const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok, detail: String(detail) }); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? ' — ' + detail : ''}`); };
+
+async function fresh(b, opts = {}) {
+  const ctx = await b.newContext({ viewport: { width: 1440, height: 900 }, ...opts });
+  const p = await ctx.newPage();
+  const errors = [];
+  p.on('pageerror', (e) => errors.push(String(e)));
+  return { ctx, p, errors };
+}
+const asRole = async (p, personId) => { await p.evaluate((id) => localStorage.setItem('l360.me', JSON.stringify(id)), personId); };
+
+(async () => {
+  const b = await chromium.launch();
+
+  // 1. Role landing pages
+  {
+    const { ctx, p, errors } = await fresh(b);
+    await p.goto(BASE); await p.waitForSelector('.app');
+    const people = await p.evaluate(() => JSON.parse(localStorage.getItem('l360.db') ?? 'null')?.data?.people ?? null);
+    // The db is saved on the first write; read the role switcher instead.
+    const options = await p.$$eval('.who select option', (os) => os.map((o) => ({ id: o.value, label: o.textContent })));
+    const firstOf = (needle) => options.find((o) => o.label.includes(needle))?.id;
+    const expect = { 'מתכלל חוק ההסדרים': 'dashboard', 'רפרנט': 'mine', 'מבנה חקיקה': 'mine', 'מתכלל הבניית החקיקה': 'drafting', 'אחראי מדידה': 'effectiveness', 'הנהלה': 'dashboard', 'מנהל מערכת': 'admin' };
+    for (const [label, route] of Object.entries(expect)) {
+      const id = firstOf(label);
+      if (!id) { check(`landing for "${label}"`, false, 'role not in switcher'); continue; }
+      await p.goto(BASE + '#/dashboard'); await p.waitForSelector('.app');
+      await p.selectOption('.who select', id); await p.waitForTimeout(300);
+      check(`landing for "${label}" → #/${route}`, p.url().endsWith('#/' + route), p.url().split('#')[1]);
+    }
+    check('no page errors while switching roles', errors.length === 0, errors.join(' | '));
+    void people;
+    await ctx.close();
+  }
+
+  // 2. Cross-screen consistency: dashboard critical KPI = rows in the critical items view
+  {
+    const { ctx, p } = await fresh(b);
+    await p.goto(BASE + '#/dashboard'); await p.waitForSelector('.app');
+    const kpi = await p.$eval('a.kpi[href*="sev=critical"]', (a) => Number(a.querySelector('.value, .num, strong, b')?.textContent?.match(/\d+/)?.[0] ?? a.textContent.match(/(\d+)\s*\/\s*\d+/)?.[1]));
+    await p.click('a.kpi[href*="sev=critical"]'); await p.waitForTimeout(400);
+    const listed = await p.$eval('[aria-live="polite"]', (e) => Number(e.textContent.match(/\d+/)[0]));
+    check('dashboard "critical" KPI equals items listed under the critical filter', kpi === listed, `KPI ${kpi}, list ${listed}`);
+    const navBadge = await p.$eval('a[href="#/mine"] .count, a[href="#/mine"] .badge', (e) => Number(e.textContent)).catch(() => NaN);
+    await p.goto(BASE + '#/mine'); await p.waitForTimeout(400);
+    const mineLede = await p.$eval('.lede, header p', (e) => e.textContent).catch(() => '');
+    check('"my work" nav badge matches the my-work summary', !Number.isNaN(navBadge) && mineLede.includes(String(navBadge)), `badge ${navBadge}; lede "${mineLede.trim()}"`);
+    await ctx.close();
+  }
+
+  // 3. Keyboard only: skip link, then reach and open a KPI with Enter
+  {
+    const { ctx, p } = await fresh(b);
+    await p.goto(BASE + '#/dashboard'); await p.waitForSelector('.app');
+    await p.keyboard.press('Tab');
+    const first = await p.evaluate(() => document.activeElement?.textContent?.trim());
+    check('first Tab stop is the skip link', /דילוג/.test(first ?? ''), first);
+    await p.keyboard.press('Enter');
+    const inMain = await p.evaluate(() => !!document.activeElement?.closest('main') || document.activeElement?.id === 'main');
+    check('skip link moves focus into main', inMain);
+    let reached = false;
+    for (let i = 0; i < 40 && !reached; i++) {
+      await p.keyboard.press('Tab');
+      reached = await p.evaluate(() => document.activeElement?.matches('a.kpi[href*="sev=critical"]'));
+    }
+    if (reached) { await p.keyboard.press('Enter'); await p.waitForTimeout(300); }
+    check('critical KPI reachable by Tab and opens with Enter', reached && p.url().includes('sev=critical'), p.url().split('#')[1]);
+    const focusVisible = await p.evaluate(() => getComputedStyle(document.activeElement).outlineStyle !== 'none' || document.activeElement.tagName === 'H1');
+    check('focus is visible or moved to the page heading after navigation', focusVisible);
+    await ctx.close();
+  }
+
+  // 4. Undo from the toast restores the previous value
+  {
+    const { ctx, p } = await fresh(b);
+    await p.goto(BASE + '#/mine'); await p.waitForSelector('.app');
+    const before = await p.locator('button', { hasText: 'בוצע' }).count();
+    await p.locator('button', { hasText: 'בוצע' }).first().click(); await p.waitForTimeout(300);
+    const after = await p.locator('button', { hasText: 'בוצע' }).count();
+    await p.locator('.toast button', { hasText: 'ביטול' }).click(); await p.waitForTimeout(400);
+    const restored = await p.locator('button', { hasText: 'בוצע' }).count();
+    check('marking a task done removes it, and undo brings it back', after === before - 1 && restored === before, `${before} → ${after} → ${restored}`);
+    await ctx.close();
+  }
+
+  // 5. Negative authorization through the UI: a referent cannot edit someone else's item
+  {
+    const { ctx, p } = await fresh(b);
+    await p.goto(BASE + '#/dashboard'); await p.waitForSelector('.app');
+    const ref = await p.$$eval('.who select option', (os) => os.find((o) => o.textContent.includes('רפרנט'))?.value);
+    await p.selectOption('.who select', ref); await p.waitForTimeout(300);
+    // find an item whose lead is not this referent: open items, pick a row whose lead name differs
+    const myName = (await p.$eval('.who select', (s) => s.selectedOptions[0].textContent)).split(' · ')[0];
+    await p.goto(BASE + '#/items'); await p.waitForTimeout(400);
+    const href = await p.$$eval('table.t tbody tr', (rows, me) => {
+      for (const r of rows) { if (!r.textContent.includes(me)) { const a = r.querySelector('a[href^="#/item/"]'); if (a) return a.getAttribute('href'); } }
+      return null;
+    }, myName);
+    await p.goto(BASE + href); await p.waitForTimeout(400);
+    const quick = p.locator('button', { hasText: 'עריכה מהירה' });
+    let outcome = 'no quick-edit button';
+    if (await quick.count()) {
+      await quick.click(); await p.waitForTimeout(200);
+      const editable = await p.locator('dialog input:not([disabled]), dialog select:not([disabled]), .drawer input:not([disabled]), .drawer select:not([disabled])').count();
+      outcome = `quick edit opens with ${editable} editable fields`;
+      if (editable) {
+        const f = p.locator('dialog input:not([disabled]), .drawer input:not([disabled])').first();
+        await f.fill('99').catch(() => undefined);
+        await p.locator('dialog button[type=submit], .drawer button[type=submit], .drawer button.primary').first().click().catch(() => undefined);
+        await p.waitForTimeout(400);
+        const err = await p.locator('.toast.err, .toast[data-err], .toast').allTextContents();
+        outcome += `; toast: ${err.join(' | ')}`;
+      }
+    }
+    check(`referent on another referent's item (${href}) cannot save edits`, /no quick-edit button|0 editable|אין הרשאה/.test(outcome), outcome);
+    await ctx.close();
+  }
+
+  // 6. The fixed demo date drives "today", not the system clock
+  {
+    const { ctx, p } = await fresh(b);
+    await ctx.addInitScript(() => { const D = Date; const fake = new D('2030-01-01T09:00:00Z').getTime(); Date.now = () => fake; });
+    await p.goto(BASE + '#/dashboard'); await p.waitForSelector('.app');
+    const top = await p.textContent('.top');
+    check('header shows the demo date even when the clock says 2030', top.includes('11.12.2026'), top.match(/\d\d\.\d\d\.\d{4}/)?.[0]);
+    await ctx.close();
+  }
+
+  await b.close();
+  fs.writeFileSync(path.join(__dirname, '..', 'evidence', 'flows.json'), JSON.stringify({ at: new Date().toISOString(), results }, null, 1));
+  const failed = results.filter((r) => !r.ok).length;
+  console.log(`\n${results.length - failed}/${results.length} passed`);
+  process.exitCode = failed ? 1 : 0;
+})();

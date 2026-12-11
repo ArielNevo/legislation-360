@@ -74,7 +74,7 @@ export function LineChart({ x, series, refs = [], unit = '', height = 260, title
         {hover !== null && <line x1={px(hover)} x2={px(hover)} y1={T} y2={H - B} stroke="var(--line-2)" />}
         {/* keyboard: one focusable target per x */}
         {x.map((l, i) => (
-          <rect key={i} x={px(i) - 10} y={T} width={20} height={H - T - B} fill="transparent" tabIndex={0}
+          <rect key={i} x={px(i) - 10} y={T} width={20} height={H - T - B} fill="transparent" tabIndex={0} role="img"
             aria-label={`${l}: ${series.map((s) => `${s.label} ${s.values[i] === undefined ? 'אין נתון' : fmt(s.values[i]!)}`).join(', ')}`}
             onFocus={() => setHover(i)} onBlur={() => setHover(null)} />
         ))}
