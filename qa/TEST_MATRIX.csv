@@ -1,0 +1,28 @@
+id,area,check,method,environment,result,evidence
+T01,Build,TypeScript app + server,npm run typecheck,Node 22,Pass,CI + local
+T02,Unit,Core rules / permissions / validation / measurement / import / AI rules,npm test (Vitest),Node 22 jsdom,Pass 40/40,tests/*.test.ts
+T03,Build,Production bundle,npm run build,Node 22,Pass,dist/
+T04,Runtime,Shared server handler: identity / permission / conflict / system fields,tests/runtime.test.ts,Node 22,Pass,tests/runtime.test.ts
+T05,Runtime,Remote mirror: optimistic write / server adoption / undo id mapping / rollback,tests/runtime.test.ts,Node 22,Pass,tests/runtime.test.ts
+T06,Runtime,HTTP server smoke: no identity 403 / permission 403 / conflict 409 / traversal / CSP / logs without PII,curl against server/dist/main.mjs,Node 22 local,Pass,session log (server/README.md)
+T07,Runtime,HTTP runtime end-to-end in browser (role from server / switcher hidden / write persisted),Playwright,Chromium 1440,Pass,session log
+T08,Runtime,Apps Script bundle in simulated google.script.run,Playwright,Chromium,Pass (simulation only),session log
+T09,Runtime,Apps Script in a real project,—,—,Not tested,No GAS project available
+T10,Runtime,Postgres/Drizzle store,—,—,Not tested,drizzle-orm not installed; scaffold only
+T11,Runtime,Docker image build,—,—,Not tested,No Docker in dev container
+T12,UI,All 18 routes × 4 viewports: no console/page errors,qa/e2e/sweep.cjs,Chromium 1440/1024/768/390,Pass 72/72,qa/evidence/sweep.json
+T13,UI,No horizontal overflow,qa/e2e/sweep.cjs,Chromium 4 viewports,Pass 72/72,qa/evidence/sweep.json
+T14,A11y,axe-core WCAG 2.1 A/AA,qa/e2e/sweep.cjs,Chromium 4 viewports,Pass (0 violations),qa/evidence/sweep.json
+T15,A11y,Keyboard: skip link first / into main / KPI by Tab+Enter / visible focus,qa/e2e/flows.cjs,Chromium 1440,Pass,qa/evidence/flows.json
+T16,A11y,Screen reader (NVDA/VoiceOver) walkthrough,—,—,Not tested,Requires a human tester
+T17,Data,localStorage: only l360.* keys touched; a foreign key survives every route,qa/e2e/sweep.cjs,Chromium,Pass,qa/evidence/sweep.json
+T18,Data,Demo date drives "today" even when the system clock is 2030,qa/e2e/flows.cjs,Chromium,Pass,qa/evidence/flows.json
+T19,Logic,Dashboard critical KPI = rows under the critical filter (17 = 17),qa/e2e/flows.cjs,Chromium,Pass,qa/evidence/flows.json
+T20,Logic,My-work nav badge = my-work summary,qa/e2e/flows.cjs,Chromium,Pass,qa/evidence/flows.json
+T21,Workflow,Role landing pages (7 roles),qa/e2e/flows.cjs,Chromium,Pass,qa/evidence/flows.json
+T22,Workflow,Task done → undo restores,qa/e2e/flows.cjs,Chromium,Pass,qa/evidence/flows.json
+T23,AuthZ,Referent cannot edit another referent's item (UI) / repository rejects (unit),flows.cjs + core.test.ts,Chromium + Node,Pass,qa/evidence/flows.json
+T24,Media,Tutorial video loads / captions on by default / chapter seek,Playwright,Chromium,Pass,session log
+T25,Cross-browser,Firefox and WebKit,—,—,Not tested,Browsers not installable in this environment
+T26,Security,Pen-test of a deployed pilot/production service,—,—,Not tested,Out of scope; requires authorised party
+T27,UX,Usability study with real users (study mode + SUS),—,—,Not run,Study mode ready (?study=1); needs participants
