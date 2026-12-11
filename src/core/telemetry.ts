@@ -26,7 +26,10 @@ export function usageSummary(events: TEvent[]) {
   const closed = events.filter((e) => e.event === 'exception_closed');
   const durations: number[] = [];
   for (const c of closed) {
-    const o = opened.filter((x) => x.detail === c.detail && x.t <= c.t).at(-1);
+    // Both events carry "<kind>:<item id>"; match the same exception, else the last open on the same item.
+    const item = (d?: string) => d?.split(':').at(-1);
+    const before = opened.filter((x) => x.t <= c.t);
+    const o = before.filter((x) => x.detail === c.detail).at(-1) ?? before.filter((x) => item(x.detail) === item(c.detail)).at(-1);
     if (o) durations.push((Date.parse(c.t) - Date.parse(o.t)) / 60000);
   }
   durations.sort((a, b) => a - b);

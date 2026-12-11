@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { computeAll, metric } from '../../config/metrics';
 import { KEY_DATES, THRESHOLDS } from '../../config/settings';
 import { canSeeWorkload, ROLE_LABELS } from '../../core/permissions';
-import { activeUnits, EXCEPTION_ACTION, EXCEPTION_LABELS, findExceptions, type ExceptionKind } from '../../core/rules';
+import { activeUnits, daysBetween, EXCEPTION_ACTION, EXCEPTION_LABELS, findExceptions, type ExceptionKind } from '../../core/rules';
 import { loadSnapshots, yesterdayOf } from '../../core/snapshots';
 import { readJSON, writeJSON } from '../../core/storage';
 import { HBars, LineChart } from '../charts';
@@ -27,7 +27,8 @@ export function Dashboard() {
   const bench = t.cycles.find((c) => c.closed)?.benchmark;
 
   const critical = hits.filter((h) => h.severity === 'critical');
-  const decideToday = critical.slice(0, 8);
+  const warnings = hits.filter((h) => h.severity === 'warning');
+  const decideToday = [...critical, ...warnings].slice(0, THRESHOLDS.decideTodayMax);
   const criticalShare = units.length ? m.critical_items.value / units.length : 0;
 
   const delta = (key: string, good: 'up' | 'down') => {
@@ -64,8 +65,13 @@ export function Dashboard() {
   const pagesHist = snaps.slice(-45);
   const brief = morningBrief(t, today, me);
 
+  // Drill-down telemetry: any in-app link clicked from the dashboard (destination route only, no personal data).
+  const onDrill = (e: React.MouseEvent) => {
+    const href = (e.target as HTMLElement).closest('a')?.getAttribute('href');
+    if (href?.startsWith('#/')) log('dashboard', 'drilldown', href.slice(2).split('/')[0]);
+  };
   return (
-    <>
+    <div onClickCapture={onDrill} style={{ display: 'contents' }}>
       {!hideHero && (
         <section className="hero rise" aria-labelledby="hero-h">
           <div>
@@ -113,8 +119,8 @@ export function Dashboard() {
 
       {/* Layer 2 — what requires a decision today */}
       <div className="grid c2">
-        <Card id="decide" title="דורש החלטה היום" sub={`${critical.length} חריגים קריטיים · מוצגים ${decideToday.length} הוותיקים ביותר`}>
-          {decideToday.length === 0 ? <Empty title="אין חסימות קריטיות">כל הפריטים מתקדמים בלי חסם קריטי.</Empty> : (
+        <Card id="decide" title="דורש החלטה היום" sub={`${critical.length} קריטיים · ${warnings.length} אזהרות · מוצגים ${decideToday.length}: קודם קריטיים, ואחריהם הוותיקים ביותר`}>
+          {decideToday.length === 0 ? <Empty title="אין חריגים פתוחים">כל הפריטים מתקדמים בלי חסם קריטי או אזהרה.</Empty> : (
             <ul className="list">
               {decideToday.map((h, i) => (
                 <li key={i}>
@@ -122,7 +128,7 @@ export function Dashboard() {
                   <div className="grow">
                     <ItemLink id={h.item_id} title={item(h.item_id)?.title ?? h.item_id} anchor={h.anchor} />
                     <div className="meta">{EXCEPTION_LABELS[h.kind]}{h.detail ? ` · ${h.detail}` : ''}</div>
-                    <div className="meta"><b>לפעולה:</b> {EXCEPTION_ACTION[h.kind]} · אחראי: {person(h.owner_id)?.name ?? 'לא שויך'} · מאז <span className="num">{fmtDate(h.since)}</span></div>
+                    <div className="meta"><b>לפעולה:</b> {EXCEPTION_ACTION[h.kind]} · אחראי: {person(h.owner_id)?.name ?? 'לא שויך'} · מאז <span className="num">{fmtDate(h.since)}</span> (<span className="num">{daysBetween(h.since, today)}</span> ימים)</div>
                   </div>
                 </li>
               ))}
@@ -167,6 +173,6 @@ export function Dashboard() {
           </dl>
         </Card>
       </div>
-    </>
+    </div>
   );
 }

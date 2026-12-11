@@ -19,7 +19,22 @@ const MEASUREMENT_TABLES = new Set<TableName>(['measurement_gates', 'indicators'
 const ITEM_CHILD_TABLES = new Set<TableName>(['tasks', 'coordination_requests', 'milestones', 'decisions_needed', 'documents', 'ai_suggestions']);
 const ADMIN_TABLES = new Set<TableName>(['people', 'org_units', 'procedure_stages', 'cycles', 'lists', 'assignments', 'import_batches']);
 /** Gate fields a referent may fill (gate 1 form). */
-const GATE_FORM_FIELDS = new Set(['goal', 'proposed_indicator', 'tool_or_goal', 'data_source', 'measurement_owner_id', 'state']);
+const GATE_FORM_FIELDS = new Set(['goal', 'proposed_indicator', 'tool_or_goal', 'data_source', 'measurement_owner_id', 'state', 'item_id', 'gate']);
+/** What the owner of a task on someone else's item may change. */
+const TASK_OWNER_FIELDS = new Set(['status']);
+
+/**
+ * Creating a row: rules that are about the row as a whole. Field-level rules (canWrite) are checked
+ * for every field the new row sets, so e.g. a gate cannot be created already "approved" by someone
+ * who may not approve.
+ */
+export function canCreate(actor: Person, table: string, row: Record<string, unknown>, ctx: PermCtx): boolean {
+  if (actor.active === false) return false;
+  if (table === 'legislative_items') return actor.role === 'arrangements_lead' || actor.role === 'admin';
+  if (table === 'confirmations') return row.person_id === actor.id || actor.role === 'admin';
+  void ctx;
+  return true;
+}
 
 /** Read-only context the permission check needs: resolve an item and its cycle. */
 export interface PermCtx {
@@ -96,7 +111,7 @@ export function canWrite(
       if (t === 'confirmations') return isMine(actor, item);
       if (t === 'measurement_gates') {
         if (!isMine(actor, item) || !GATE_FORM_FIELDS.has(field)) return false;
-        if (field === 'state') return newValue === 'submitted';
+        if (field === 'state') return newValue === 'submitted' || newValue === 'not_started';
         return true;
       }
       if (t === 'measurement_cards' || t === 'indicators' || t === 'indicator_targets') {
@@ -106,7 +121,7 @@ export function canWrite(
         const cardId = t === 'indicators' ? (row.card_id as string | undefined) : ctx.indicatorCard?.(row.indicator_id as string);
         return !!cardId && ctx.cardAuthor?.(cardId) === actor.id;
       }
-      if (t === 'tasks') return isMine(actor, item) || row.owner_id === actor.id;
+      if (t === 'tasks') return isMine(actor, item) || (row.owner_id === actor.id && TASK_OWNER_FIELDS.has(field));
       if (ITEM_CHILD_TABLES.has(t)) return isMine(actor, item);
       return false;
     }

@@ -93,7 +93,8 @@ export function toMeddadin(card: MeasurementCard, inds: Indicator[], targets: In
     partE: { monitoringPlan: `${card.monitoring.evaluator} · ${card.monitoring.counterfactual}`, reportingFrequency: 'שנתי', reviewDate: '' },
     indicators: inds.map((i) => {
       const tg = targets.filter((x) => x.indicator_id === i.id).sort((a, b) => a.year - b.year);
-      const base = isMissing(i.baseline) ? 0 : (i.baseline as number);
+      // A missing baseline stays missing (null + "יש למדוד") — never exported as 0.
+      const base = isMissing(i.baseline) ? null : (i.baseline as number);
       return {
         id: i.code, name: i.name, type: typeMap[i.type], axis: axisOf(i.type) === 'tool' ? 'TOOL' : 'TARGET', isCore: i.core,
         definition: i.definition, formula: i.formula, unit: i.unit, dataSource: i.data_source, collectionMethod: i.collection_method,
@@ -103,7 +104,7 @@ export function toMeddadin(card: MeasurementCard, inds: Indicator[], targets: In
         thresholds: { green: String(i.thresholds.green), yellow: String(i.thresholds.yellow), red: String(i.thresholds.red) },
         reportingFrequency: i.frequency, segmentations: i.breakdowns, responsibleBody: i.owner, limitations: i.limitations,
         relatedIndicators: [], legalBasis: i.legal_basis, counterMetric: { name: i.balancing_indicator, risk: i.goodhart_risk ?? '', value: '' },
-        scenarioData: [{ year: 0, success: base, failure: base, target: base }, ...tg.map((x) => ({ year: x.year, success: x.success, failure: x.failure, target: x.target }))],
+        scenarioData: [...(base === null ? [] : [{ year: 0, success: base, failure: base, target: base }]), ...tg.map((x) => ({ year: x.year, success: x.success, failure: x.failure, target: x.target }))],
       };
     }),
     roi: { npv: r.benefit5 - r.cost, irr: 0, paybackYears: r.breakEvenMonths ? Math.round((r.breakEvenMonths / 12) * 10) / 10 : 0, bcRatio: r.cost ? Math.round((r.benefit5 / r.cost) * 100) / 100 : 0, sroi: r.sroi },
@@ -111,6 +112,8 @@ export function toMeddadin(card: MeasurementCard, inds: Indicator[], targets: In
 }
 
 /** Default success / failure trajectories from baseline and targets (editable in the card). */
-export function defaultScenarios(baseline: number, targets: number[]) {
-  return targets.map((tg, i) => ({ year: i + 1, target: tg, success: Math.round((baseline + (tg - baseline) * 1.15) * 10) / 10, failure: Math.round((baseline + (tg - baseline) * 0.25) * 10) / 10 }));
+/** Without a measured baseline the trajectories are anchored on the year-1 target and the chart shows "Baseline: יש למדוד" — no baseline value is stored or displayed. */
+export function defaultScenarios(baseline: number | undefined, targets: number[]) {
+  const b = baseline ?? targets[0] ?? 0;
+  return targets.map((tg, i) => ({ year: i + 1, target: tg, success: Math.round((b + (tg - b) * 1.15) * 10) / 10, failure: Math.round((b + (tg - b) * 0.25) * 10) / 10 }));
 }

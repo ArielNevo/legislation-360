@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { ROLE_LABELS, canWrite, ctxFromTables, visibleItem } from '../../core/permissions';
-import { EXCEPTION_LABELS, findExceptions, gateOf, itemSeverity, type ExceptionKind } from '../../core/rules';
+import { approverBlockedIds, EXCEPTION_LABELS, findExceptions, gateOf, itemSeverity, type ExceptionKind } from '../../core/rules';
 import { SEVERITY_ORDER } from '../../config/settings';
 import { STATUS, statusDef } from '../../config/statuses';
 import { ACTIVITY_TYPES } from '../../config/measurement';
@@ -24,7 +24,9 @@ export function Items() {
   const [sev, setSev] = useState(p.get('sev') ?? '');
   const [ex, setEx] = useState(p.get('ex') ?? '');
   const [coord, setCoord] = useState(p.get('coord') ?? '');
-  const [scope, setScope] = useState<'active' | 'all' | 'mine'>(p.get('scope') as 'active' ?? 'active');
+  const [stageF, setStageF] = useState(p.get('stage') ?? '');
+  const [typeF, setTypeF] = useState(p.get('type') ?? '');
+  const [scope, setScope] = useState<'active' | 'all' | 'mine' | 'blocked'>(p.get('scope') as 'active' ?? 'active');
   const [sort, setSort] = useState<{ key: string; dir: 1 | -1 }>({ key: 'sev', dir: -1 });
   const [cols, setCols] = useState<string[]>(() => readJSON(COLS_KEY, DEFAULT_COLS));
   const [chooser, setChooser] = useState(false);
@@ -48,8 +50,13 @@ export function Items() {
   ];
   const shown = COLS.filter((c) => cols.includes(c.key));
 
-  const rows = t.legislative_items.filter((i) => visibleItem(me, i)).filter((i) => {
-    if (scope === 'active' && i.commencement_date) return false;
+  // "Blocked": an approver objects / does not respond, or an overdue task blocks a milestone (same rules as the dashboard).
+  const blocked = useMemo(() => new Set([...approverBlockedIds(t), ...hits.filter((h) => h.kind === 'task_blocking_overdue').map((h) => h.item_id)]), [t, hits]);
+  const rows = t.legislative_items.filter((i) => !i.deleted_at && visibleItem(me, i)).filter((i) => {
+    if (scope !== 'all' && i.commencement_date) return false;
+    if (scope === 'blocked' && !blocked.has(i.id)) return false;
+    if (stageF && i.stage_id !== stageF) return false;
+    if (typeF && i.legislation_type !== typeF) return false;
     if (scope === 'mine' && i.lead_referent_id !== me.id && i.drafter_id !== me.id) return false;
     if (q && !`${i.title} ${i.amended_laws.join(' ')} ${person(i.lead_referent_id)}`.includes(q)) return false;
     if (sev && itemSeverity(hits, i.id) !== sev) return false;
@@ -77,7 +84,10 @@ export function Items() {
     downloadFile(`legislation360-items-${today}.csv`, toCSV([['מזהה', 'כותרת', ...shown.map((c) => c.label)], ...ordered.map((i) => [i.id, i.title, ...shown.map((c) => text(c, i))])]));
     log('items', 'export', String(ordered.length));
   };
-  const active = [q, sev, ex, coord].filter(Boolean).length;
+  const active = [q, sev, ex, coord, stageF, typeF].filter(Boolean).length;
+  // A split chapter is shown as a grouping row above its signs, but only work units are counted (as on the dashboard).
+  const splitParents = new Set(t.legislative_items.filter((i) => i.parent_id && !i.deleted_at).map((i) => i.parent_id));
+  const unitCount = ordered.filter((i) => !splitParents.has(i.id)).length;
 
   return (
     <>
@@ -89,7 +99,7 @@ export function Items() {
         <input id="q" type="search" placeholder="חיפוש בכותרת, בחוק או ברפרנט" value={q} onChange={(e) => setQ(e.target.value)} onBlur={() => q && log('items', 'filter', 'q')} />
         <label className="sr-only" htmlFor="scope">היקף</label>
         <select id="scope" value={scope} onChange={(e) => setScope(e.target.value as 'active')}>
-          <option value="active">פריטים פעילים</option><option value="mine">רק שלי</option><option value="all">כולל חוקים בתוקף</option>
+          <option value="active">פריטים פעילים</option><option value="mine">רק שלי</option><option value="blocked">חסומים</option><option value="all">כולל חוקים בתוקף</option>
         </select>
         <label className="sr-only" htmlFor="sev">חומרה</label>
         <select id="sev" value={sev} onChange={(e) => setSev(e.target.value)}>
@@ -103,7 +113,16 @@ export function Items() {
         <select id="ex" value={ex} onChange={(e) => setEx(e.target.value)}>
           <option value="">כל סוגי החריגים</option>{(Object.keys(EXCEPTION_LABELS) as ExceptionKind[]).map((k) => <option key={k} value={k}>{EXCEPTION_LABELS[k]}</option>)}
         </select>
-        {active > 0 && <button className="quiet" onClick={() => { setQ(''); setSev(''); setEx(''); setCoord(''); }}>ניקוי {active} מסננים</button>}
+        <label className="sr-only" htmlFor="stageF">שלב</label>
+        <select id="stageF" value={stageF} onChange={(e) => setStageF(e.target.value)}>
+          <option value="">כל השלבים</option>{[...t.procedure_stages].sort((a, b) => a.order - b.order).map((st) => <option key={st.id} value={st.id}>{st.name}</option>)}
+        </select>
+        <label className="sr-only" htmlFor="typeF">סוג פעילות</label>
+        <select id="typeF" value={typeF} onChange={(e) => setTypeF(e.target.value)}>
+          <option value="">כל הסוגים</option>{Object.entries(ACTIVITY_TYPES).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
+        </select>
+        {active > 0 && <button className="quiet" onClick={() => { setQ(''); setSev(''); setEx(''); setCoord(''); setStageF(''); setTypeF(''); }}>ניקוי {active} מסננים</button>}
+        <span className="muted small" aria-live="polite">{unitCount} יחידות עבודה{ordered.length > unitCount ? ` · ${ordered.length - unitCount} פרק מפוצל מוצג כשורת קיבוץ` : ''}</span>
         <span className="spacer" />
         <button className="ghost sm" aria-expanded={chooser} onClick={() => setChooser((c) => !c)}><Icon name="list" size={16} />עמודות</button>
       </div>

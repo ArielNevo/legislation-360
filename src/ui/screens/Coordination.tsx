@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { activeUnits } from '../../core/rules';
+import { activeUnits, isApproverBlock } from '../../core/rules';
 import type { LegislativeItem } from '../../core/types';
 import { HBars } from '../charts';
 import { Card, Drawer, Empty, fmtDate, PageHead, StatusBadge, Term } from '../kit';
@@ -14,14 +14,14 @@ export default function Coordination() {
   const [panel, setPanel] = useState<LegislativeItem | null>(null);
   const units = activeUnits(t);
   const ids = new Set(units.map((u) => u.id));
-  const crs = t.coordination_requests.filter((c) => ids.has(c.item_id) || t.legislative_items.find((i) => i.id === c.item_id && !i.commencement_date));
-  const isBlock = (c: (typeof crs)[number]) => c.role === 'approver' && (c.status === 'objects' || c.status === 'no_response');
+  const crs = t.coordination_requests.filter((c) => !c.deleted_at && (ids.has(c.item_id) || t.legislative_items.some((i) => i.id === c.item_id && !i.deleted_at && !i.commencement_date)));
+  const isBlock = isApproverBlock;
   const parties = [...new Set(crs.map((c) => c.party))].sort();
   const summary = parties.map((p) => {
     const mine = crs.filter((c) => c.party === p);
     return { party: p, total: mine.length, objects: mine.filter((c) => c.status === 'objects').length, noresp: mine.filter((c) => c.status === 'no_response').length, agreed: mine.filter((c) => c.status === 'agreed').length };
   }).sort((a, b) => b.objects + b.noresp - (a.objects + a.noresp));
-  const items = t.legislative_items.filter((i) => !i.commencement_date && crs.some((c) => c.item_id === i.id && (!party || c.party === party) && (!onlyBlocks || isBlock(c))));
+  const items = t.legislative_items.filter((i) => !i.deleted_at && !i.commencement_date && crs.some((c) => c.item_id === i.id && (!party || c.party === party) && (!onlyBlocks || isBlock(c))));
   const dns = t.decisions_needed.filter((d) => !d.resolution).sort((a, b) => a.due.localeCompare(b.due));
   const title = (id: string) => t.legislative_items.find((i) => i.id === id)?.title ?? id;
 

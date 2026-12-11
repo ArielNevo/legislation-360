@@ -111,8 +111,11 @@ export function useWrite() {
   const { notify, repo } = useStore();
   return (fn: () => void, ok?: string, opts: { undo?: boolean } = { undo: true }): boolean => {
     try {
+      // Undo covers every audit entry the action created (one action may write several rows), not only the last write.
+      const start = repo.audit().length;
       fn();
-      if (ok) notify(ok, { undo: opts.undo ? repo.lastAuditIds() : undefined });
+      const ids = repo.audit().slice(start).map((e) => e.id);
+      if (ok) notify(ok, { undo: opts.undo && ids.length ? ids : undefined });
       return true;
     } catch (e) {
       notify((e as Error).message, { err: true });

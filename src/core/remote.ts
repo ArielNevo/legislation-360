@@ -92,7 +92,8 @@ export class RemoteRepository implements Repository {
   }
   create<T extends TableName>(table: T, data: NewRow<T>, actor: Person, via: AuditEntry['via'] = 'direct') {
     const row = this.mirror.create(table, data, actor, via);
-    this.push({ kind: 'create', table, data: data as unknown as Record<string, unknown>, via });
+    // Send the mirror's id so follow-up rows that reference it stay linked on the server.
+    this.push({ kind: 'create', table, data: { ...(data as unknown as Record<string, unknown>), id: row.id }, via });
     this.emit();
     return row;
   }

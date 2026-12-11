@@ -217,3 +217,56 @@ describe('access code', () => {
 });
 
 export type { Person };
+
+describe('review fixes H1–H3, M4', () => {
+  it('H1: an origin-only patch is rejected', () => {
+    const { repo, person } = setup();
+    const lead = person('arrangements_lead');
+    const it0 = repo.get('legislative_items', 'it01')!;
+    expect(() => repo.update('legislative_items', 'it01', { origin: { title: { source: 'x' } } } as never, it0.version, lead)).toThrow(PermissionError);
+  });
+  it('H2: arrangements_lead cannot create an approved gate; referent cannot create items or foreign tasks', () => {
+    const { t, repo, person } = setup();
+    const lead = person('arrangements_lead');
+    expect(() => repo.create('measurement_gates', { item_id: 'it01', gate: 2, state: 'approved' } as never, lead)).toThrow(PermissionError);
+    const referent = person('referent');
+    expect(() => repo.create('legislative_items', { title: 'x' } as never, referent)).toThrow(PermissionError);
+    const mine = new Set(t.assignments.filter((a) => a.person_id === referent.id).map((a) => a.item_id));
+    const foreign = t.legislative_items.find((i) => !mine.has(i.id) && i.lead_referent_id !== referent.id)!;
+    expect(() => repo.create('tasks', { item_id: foreign.id, title: 'x', owner_id: referent.id, due: '2027-01-01', status: 'open' } as never, referent)).toThrow(PermissionError);
+  });
+  it('H3: a well-formed unused client id is kept', () => {
+    const { repo, person } = setup();
+    const lead = person('arrangements_lead');
+    const row = repo.create('tasks', { id: 'tsk_client01', item_id: 'it01', title: 'x', owner_id: lead.id, due: '2027-01-01', status: 'open' } as never, lead);
+    expect(row.id).toBe('tsk_client01');
+  });
+  it('M4: the 10-indicator cap is enforced in the repository', () => {
+    const { t, repo, person } = setup();
+    const admin = person('admin');
+    const tmpl = t.indicators.find((i) => i.item_id && !i.deleted_at)!;
+    const count = () => t.indicators.filter((i) => i.item_id === tmpl.item_id && !i.deleted_at).length;
+    const { id: _id, version: _v, created_at: _c, updated_at: _u, ...base } = tmpl;
+    let n = 0;
+    expect(() => {
+      while (count() < 11 && n++ < 12) repo.create('indicators', { ...base, code: `X-${n}`, core: false } as never, admin);
+    }).toThrow(ValidationError);
+    expect(repo.list('indicators').filter((i) => i.item_id === tmpl.item_id).length).toBe(10);
+  });
+});
+
+describe('review fixes M5, M7', () => {
+  it('M7: time-to-close matches an open and a close on the same exception', async () => {
+    const { usageSummary } = await import('../src/core/telemetry');
+    const s = usageSummary([
+      { t: '2026-12-11T09:00:00.000Z', role: 'referent', screen: 'mine', event: 'exception_open', detail: 'task_overdue:it04' },
+      { t: '2026-12-11T09:30:00.000Z', role: 'referent', screen: 'mine', event: 'exception_closed', detail: 'task_overdue:it04' },
+    ]);
+    expect(s.medianMinutesToClose).toBe(30);
+  });
+  it('M5: the approver-blocks metric uses the coordination screen definition', async () => {
+    const { approverBlockedIds } = await import('../src/core/rules');
+    const { t } = setup();
+    expect(computeAll(t, DEMO_TODAY).approver_blocks.value).toBe(approverBlockedIds(t).length);
+  });
+});

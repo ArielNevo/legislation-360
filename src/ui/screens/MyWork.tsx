@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { ROLE_LABELS, canApproveGate } from '../../core/permissions';
-import { activeUnits, EXCEPTION_ACTION, EXCEPTION_LABELS, findExceptions } from '../../core/rules';
+import { activeUnits, daysBetween, EXCEPTION_ACTION, EXCEPTION_LABELS, findExceptions } from '../../core/rules';
+import { THRESHOLDS } from '../../config/settings';
 import { pendingSuggestions } from '../../core/ai';
 import type { LegislativeItem, Person } from '../../core/types';
 import type { Repository } from '../../core/repository';
@@ -15,6 +16,14 @@ export function confirmItems(repo: Repository, me: Person, items: LegislativeIte
     repo.create('confirmations', { item_id: it.id, person_id: me.id, date: today }, me);
   }
 }
+
+const TASK_GROUPS = [
+  { key: 'overdue', label: 'באיחור' }, { key: 'today', label: 'היום' }, { key: 'week', label: 'השבוע' }, { key: 'later', label: 'בהמשך' },
+] as const;
+const taskGroup = (due: string, today: string) => {
+  const d = daysBetween(today, due);
+  return d < 0 ? 'overdue' : d === 0 ? 'today' : d <= THRESHOLDS.weekDays ? 'week' : 'later';
+};
 
 export function MyWork() {
   const { me, today, repo, log } = useStore();
@@ -70,20 +79,26 @@ export function MyWork() {
         </Card>
 
         <Card id="tasks" title="המשימות שלי">
-          {tasks.length === 0 ? <Empty title="אין משימות פתוחות" /> : (
+          {tasks.length === 0 ? <Empty title="אין משימות פתוחות" /> : TASK_GROUPS.map((g) => {
+            const group = tasks.filter((k) => taskGroup(k.due, today) === g.key);
+            return group.length === 0 ? null : (
+            <section key={g.key} aria-label={g.label}>
+            <h3 className="small" style={{ margin: '10px 0 4px' }}>{g.label} <span className="num muted">({group.length})</span></h3>
             <ul className="list">
-              {tasks.map((k) => (
+              {group.map((k) => (
                 <li key={k.id}>
                   <StatusBadge domain="task" value={k.due < today ? 'overdue' : k.status} label={k.due < today ? 'באיחור' : undefined} />
                   <div className="grow">
                     <div>{k.title}</div>
                     <div className="meta"><ItemLink id={k.item_id} title={item(k.item_id)?.title ?? ''} anchor="tasks" /> · עד <span className="num">{fmtDate(k.due)}</span>{k.blocks_milestone_id && <> · <b>חוסמת אבן דרך</b></>}</div>
                   </div>
-                  <button className="ghost sm" onClick={() => write(() => { repo.update('tasks', k.id, { status: 'done' }, k.version, me); log('mine', 'exception_closed', `task:${k.id}`); }, 'המשימה סומנה כבוצעה')}><Icon name="check" size={16} />בוצעה</button>
+                  <button className="ghost sm" onClick={() => write(() => { repo.update('tasks', k.id, { status: 'done' }, k.version, me); log('mine', 'exception_closed', `${k.blocks_milestone_id ? 'task_blocking_overdue' : 'task_overdue'}:${k.item_id}`); }, 'המשימה סומנה כבוצעה')}><Icon name="check" size={16} />בוצעה</button>
                 </li>
               ))}
             </ul>
-          )}
+            </section>
+            );
+          })}
         </Card>
 
         {gatesToReview.length > 0 && (

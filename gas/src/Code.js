@@ -18,7 +18,8 @@ function api(op) {
   try {
     var props = PropertiesService.getScriptProperties();
     var directory = JSON.parse(props.getProperty('USER_DIRECTORY') || '{}'); // e-mail → person id, set by the admin
-    var today = props.getProperty('APP_TODAY') || L360.DEMO_TODAY;
+    // Pilot runs on the real date in Israel; set APP_TODAY (e.g. to L360.DEMO_TODAY) only for a demo copy.
+    var today = props.getProperty('APP_TODAY') || Utilities.formatDate(new Date(), 'Asia/Jerusalem', 'yyyy-MM-dd');
     return L360.handle(sheetStore_(), op, Session.getActiveUser().getEmail(), directory, today);
   } finally {
     lock.releaseLock();

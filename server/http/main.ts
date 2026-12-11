@@ -22,7 +22,8 @@ const STATIC_DIR = resolve(process.env.STATIC_DIR ?? 'dist');
 const DATA_FILE = resolve(process.env.DATA_FILE ?? 'data/l360.json');
 // e-mail → person id. Lives outside the repository (mounted secret / env), never in code.
 const DIRECTORY: Record<string, string> = JSON.parse(process.env.USER_DIRECTORY ?? '{}');
-const TODAY = process.env.APP_TODAY ?? DEMO_TODAY;
+/** Business "today": APP_TODAY if pinned; in production the real date in Israel; otherwise the demo date. Evaluated per request. */
+const today = () => process.env.APP_TODAY ?? (PROD ? new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jerusalem' }) : DEMO_TODAY);
 const MAX_BODY = 1_000_000;
 
 /** JSON file store: atomic write via rename. Seeds fictional demo data on first run when ALLOW_SEED=1. */
@@ -85,7 +86,7 @@ async function api(req: IncomingMessage, res: ServerResponse) {
   let op: Op;
   try { op = JSON.parse(await readBody(req)); } catch { return send(res, 400, JSON.stringify({ ok: false, error: { type: 'bad_request', message: 'בקשה לא תקינה' } })); }
   const who = identity(req);
-  const out = await serial(() => handle(store, op, who, DIRECTORY, TODAY));
+  const out = await serial(() => handle(store, op, who, DIRECTORY, today()));
   // Log the operation without personal data: kind, table and outcome only.
   console.log(JSON.stringify({ at: new Date().toISOString(), op: op?.kind, table: (op as { table?: string })?.table, ok: out.ok, err: out.ok ? undefined : out.error.type }));
   send(res, out.ok ? 200 : STATUS[out.error.type] ?? 500, JSON.stringify(out));

@@ -25,7 +25,7 @@ USER_DIRECTORY='{"lead@example.test":"p01","ref@example.test":"p04"}' npm run st
 | `DATA_FILE` | JSON store path (local/dev only). |
 | `ALLOW_SEED=1` | Seed fictional demo data when the store is empty. Never in production. |
 | `DEV_IDENTITY` | Pretend identity for local runs. **Ignored when `NODE_ENV=production`.** |
-| `APP_TODAY` | Fixed "today" (defaults to the demo date). |
+| `APP_TODAY` | Fixed "today". Default: the real date in Israel when `NODE_ENV=production`, otherwise the demo date. |
 
 ## Before production (open items, not done)
 1. Verify the IAP JWT (`x-goog-iap-jwt-assertion`, audience = backend service) instead of trusting the plain header; block direct ingress to the service (ingress = internal + load balancer).

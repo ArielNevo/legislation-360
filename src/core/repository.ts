@@ -1,6 +1,6 @@
 import type { AuditEntry, Origin, Person, Role, Row, TableName, Tables } from './types';
 import { TABLE_NAMES } from './types';
-import { canWrite, ctxFromTables } from './permissions';
+import { canCreate, canWrite, ctxFromTables } from './permissions';
 import { ValidationError, validateWrite } from './validation';
 
 export class ConflictError extends Error {
@@ -38,6 +38,10 @@ export interface Repository {
   subscribe(fn: () => void): () => void;
 }
 
+const SYSTEM_FIELDS = new Set(['id', 'version', 'created_at', 'updated_at', 'origin', 'deleted_at']);
+
+const ID_RE = /^[a-z]{2,4}_[a-z0-9]{4,24}$/;
+
 let seq = 0;
 export const newId = (p: string) => `${p}_${Date.now().toString(36)}${(seq++).toString(36)}`;
 
@@ -54,7 +58,8 @@ export class MemoryRepository implements Repository {
   private lastIds: string[] = [];
   private now: () => string;
   constructor(private data: Tables, private opts: RepoOptions, audit: AuditEntry[] = []) {
-    this.now = opts.now ?? (() => new Date().toISOString());
+    // Timestamps are anchored to the app's "today" (the demo date in the demo), keeping the time of day for ordering.
+    this.now = opts.now ?? (() => `${opts.today}T${new Date().toISOString().slice(11)}`);
     this.log = audit;
     for (const t of TABLE_NAMES) if (!this.data[t]) (this.data as unknown as Record<string, unknown[]>)[t] = [];
   }
@@ -69,9 +74,17 @@ export class MemoryRepository implements Repository {
     return this.list(table).find((r) => r.id === id);
   }
 
+  /**
+   * Every changed field is checked against the row before AND after the change (so a row cannot be moved
+   * into something the actor may not touch); a new row is checked field by field. Then the row is validated.
+   */
   private check(table: TableName, actor: Person, before: Record<string, unknown> | undefined, after: Record<string, unknown>, fields: string[], patch: Record<string, unknown>) {
     const ctx = ctxFromTables(this.data);
-    for (const f of fields) if (!canWrite(actor, table, f, before ?? after, patch[f], ctx)) throw new PermissionError(actor.role, table, f);
+    if (!before && !canCreate(actor, table, after, ctx)) throw new PermissionError(actor.role, table, '*');
+    for (const f of fields) {
+      const v = before ? patch[f] : after[f];
+      if ((before && !canWrite(actor, table, f, before, v, ctx)) || !canWrite(actor, table, f, after, v, ctx)) throw new PermissionError(actor.role, table, f);
+    }
     const problems = validateWrite(table, before, after, actor, this.data, this.opts.today);
     if (problems.length) throw new ValidationError(problems);
   }
@@ -86,11 +99,18 @@ export class MemoryRepository implements Repository {
     const changed = Object.keys(p).filter((f) => JSON.stringify((row as unknown as Record<string, unknown>)[f]) !== JSON.stringify(p[f]));
     if (!changed.length) return row;
     const next = { ...row, ...patch } as RowOf<T>;
-    this.check(table, actor, row as unknown as Record<string, unknown>, next as unknown as Record<string, unknown>, changed.filter((f) => f !== 'origin'), p);
+    const fields = changed.filter((f) => f !== 'origin');
+    if (changed.includes('origin')) {
+      // Provenance may only change together with the field it describes; it is audited like any field.
+      const was = ((row as unknown as Record<string, unknown>).origin ?? {}) as Record<string, unknown>;
+      const now = (p.origin ?? {}) as Record<string, unknown>;
+      const keys = [...new Set([...Object.keys(was), ...Object.keys(now)])].filter((k) => JSON.stringify(was[k]) !== JSON.stringify(now[k]));
+      if (!keys.length || keys.some((k) => !fields.includes(k))) throw new PermissionError(actor.role, table, 'origin');
+    }
+    this.check(table, actor, row as unknown as Record<string, unknown>, next as unknown as Record<string, unknown>, fields, p);
     const at = this.now();
     this.lastIds = [];
     for (const field of changed) {
-      if (field === 'origin') continue;
       const e: AuditEntry = { id: newId('aud'), at, actor_id: actor.id, table, row_id: id, field, old_value: (row as unknown as Record<string, unknown>)[field], new_value: p[field], via };
       this.log.push(e);
       this.lastIds.push(e.id);
@@ -102,8 +122,13 @@ export class MemoryRepository implements Repository {
 
   create<T extends TableName>(table: T, data: NewRow<T>, actor: Person, via: AuditEntry['via'] = 'direct'): RowOf<T> {
     const at = this.now();
-    const row = { ...data, id: newId(table.slice(0, 3)), version: 1, created_at: at, updated_at: at } as unknown as RowOf<T>;
-    this.check(table, actor, undefined, row as unknown as Record<string, unknown>, ['*'], {});
+    // A client-generated id (pilot/production mirror) is kept when well-formed and unused, so rows that
+    // reference it in the same session stay linked; otherwise the repository assigns one.
+    const wanted = (data as { id?: unknown }).id;
+    const id = typeof wanted === 'string' && ID_RE.test(wanted) && !(this.data[table] as Row[]).some((r) => r.id === wanted) ? wanted : newId(table.slice(0, 3));
+    const row = { ...data, id, version: 1, created_at: at, updated_at: at } as unknown as RowOf<T>;
+    const r = row as unknown as Record<string, unknown>;
+    this.check(table, actor, undefined, r, Object.keys(r).filter((f) => !SYSTEM_FIELDS.has(f) && r[f] !== undefined), {});
     (this.data[table] as RowOf<T>[]).push(row);
     const e: AuditEntry = { id: newId('aud'), at, actor_id: actor.id, table, row_id: row.id, field: '*', old_value: null, new_value: 'נוצר', via };
     this.log.push(e);

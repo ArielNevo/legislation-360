@@ -91,3 +91,6 @@ export const CDO_SIGNATURE = {
   author: 'ד״ר אריאל נבו | מנהל הנתונים הראשי (CDO) | משרד המשפטים',
   concept: 'תפיסת מדידה למדידת אפקטיביות פעילות ממשלתית (יחידת ה-CDO, 2026) · כרטיס מדידה v5.1',
 };
+
+/** "Golden number": at most 10 indicators per item/topic, of which at most 5 are core. Enforced in validation. */
+export const INDICATOR_LIMITS = { total: 10, core: 5 } as const;

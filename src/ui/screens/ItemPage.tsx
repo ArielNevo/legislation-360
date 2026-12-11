@@ -142,7 +142,7 @@ export function ItemPage({ id, anchor }: { id: string; anchor?: string }) {
                 <li key={k.id}>
                   <StatusBadge domain="task" value={k.status !== 'done' && k.due < today ? 'overdue' : k.status} />
                   <div className="grow"><div>{k.title}</div><div className="meta">{person(k.owner_id)} · עד <span className="num">{fmtDate(k.due)}</span>{k.blocks_milestone_id && ' · חוסמת אבן דרך'}{k.source === 'ai_suggestion' && ' · מהצעה שאושרה'}</div></div>
-                  {k.status !== 'done' && can('tasks', 'status', k as unknown as Record<string, unknown>) && <button className="ghost sm" onClick={() => write(() => { repo.update('tasks', k.id, { status: 'done' }, k.version, me); log('item', 'exception_closed', `task:${k.id}`); }, 'המשימה סומנה כבוצעה')}>בוצעה</button>}
+                  {k.status !== 'done' && can('tasks', 'status', k as unknown as Record<string, unknown>) && <button className="ghost sm" onClick={() => write(() => { repo.update('tasks', k.id, { status: 'done' }, k.version, me); log('item', 'exception_closed', `${k.blocks_milestone_id ? 'task_blocking_overdue' : 'task_overdue'}:${k.item_id}`); }, 'המשימה סומנה כבוצעה')}>בוצעה</button>}
                 </li>
               ))}</ul>
             )}

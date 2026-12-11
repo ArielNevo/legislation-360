@@ -211,7 +211,7 @@ export function buildSeed(): Tables {
   ];
   const allInds = [...enacted.indicators, ...activeInds];
   const indicator_targets: IndicatorTarget[] = allInds.flatMap((x) => {
-    const b = typeof x.baseline === 'number' ? x.baseline : x.targets[0];
+    const b = typeof x.baseline === 'number' ? x.baseline : undefined;
     return defaultScenarios(b, x.targets).map((sc) => ({ ...row(`tg_${x.id}_${sc.year}`), indicator_id: x.id, ...sc }));
   });
 

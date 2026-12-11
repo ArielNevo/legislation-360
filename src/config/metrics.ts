@@ -1,7 +1,7 @@
 // Metrics dictionary: every number on the dashboard is defined here — name, definition, formula,
 // good direction, owner and frequency — and computed by a deterministic query over the records.
 import type { Tables } from '../core/types';
-import { activeUnits, daysBetween, findExceptions, itemSeverity, workUnits, gateOf, measurementSchedule } from '../core/rules';
+import { activeUnits, approverBlockedIds, daysBetween, findExceptions, itemSeverity, workUnits, gateOf, measurementSchedule } from '../core/rules';
 import { KEY_DATES } from './settings';
 
 export type Direction = 'up' | 'down' | 'neutral';
@@ -107,13 +107,9 @@ export const METRICS: MetricDef[] = [
   },
   {
     id: 'approver_blocks', name: 'פריטים שגורם מאשר חוסם', unit: 'פריטים',
-    definition: 'יחידות עבודה פעילות שבהן גורם בתפקיד "מאשר" מתנגד או לא הגיב.',
+    definition: 'פריטים פעילים (כולל פרק שפוצל לסימנים) שבהם גורם בתפקיד "מאשר" מתנגד או לא הגיב. אותה הגדרה כמו במסך התיאומים.',
     formula: "count(distinct item where cr.role='approver' and cr.status in ('objects','no_response'))", good: 'down', owner: 'רפרנטים', frequency: 'יומי',
-    compute: (t) => {
-      const active = new Set(activeUnits(t).map((u) => u.id));
-      const ids = [...new Set(t.coordination_requests.filter((c) => !c.deleted_at && c.role === 'approver' && (c.status === 'objects' || c.status === 'no_response') && active.has(c.item_id)).map((c) => c.item_id))];
-      return { value: ids.length, ids };
-    },
+    compute: (t) => { const ids = approverBlockedIds(t); return { value: ids.length, ids }; },
   },
   {
     id: 'in_force', name: 'חוקים בתוקף במדידה', unit: 'חוקים',

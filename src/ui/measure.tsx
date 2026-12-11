@@ -149,15 +149,15 @@ export function IndicatorEditor({ itemId, cardId, ind, onClose, count = 0, templ
   const preview = { ...f, baseline: missingBaseline ? { missing: 'not_done' as const } : f.baseline } as Indicator;
   const problems = indicatorProblems(preview);
   const save = () => {
-    const data = { ...preview, updated: today, thresholds: { green: f.targets[1] ?? 0, yellow: f.thresholds.yellow || ((typeof preview.baseline === 'number' ? preview.baseline : 0) + (f.targets[1] ?? 0)) / 2, red: typeof preview.baseline === 'number' ? preview.baseline : f.thresholds.red } };
+    // Field 13 is what the user entered; nothing is derived from a missing baseline or silently overwritten.
+    const data = { ...preview, updated: today };
     const ok = write(() => {
       if (ind) {
         const { id: _i, version: _v, created_at: _c, updated_at: _u, ...patch } = data as Indicator;
         repo.update('indicators', ind.id, patch, ind.version, me);
       } else {
         const created = repo.create('indicators', data, me);
-        const b = typeof data.baseline === 'number' ? data.baseline : data.targets[0];
-        for (const sc of defaultScenarios(b, data.targets)) repo.create('indicator_targets', { indicator_id: created.id, ...sc }, me);
+        for (const sc of defaultScenarios(typeof data.baseline === 'number' ? data.baseline : undefined, data.targets)) repo.create('indicator_targets', { indicator_id: created.id, ...sc }, me);
       }
     }, ind ? 'המדד עודכן' : 'המדד נוסף לכרטיס');
     if (ok) onClose();
@@ -205,6 +205,16 @@ export function IndicatorEditor({ itemId, cardId, ind, onClose, count = 0, templ
           <div className="form-grid" style={{ gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' }}>
             {[0, 1, 2, 3].map((k) => <Field key={k} label={`שנה ${k + 1}`}><input type="number" step="any" value={Number.isFinite(f.targets[k]) ? f.targets[k] : ''} onChange={(e) => set('targets', f.targets.map((v, j) => (j === k ? num(e.target.value) : v)))} /></Field>)}
           </div>
+        </fieldset>
+        <fieldset className="card flat" style={{ margin: 0 }}>
+          <legend className="small"><b>13. ספים (ירוק / צהוב / אדום)</b></legend>
+          <div className="form-grid" style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' }}>
+            {(['green', 'yellow', 'red'] as const).map((k) => <Field key={k} label={{ green: 'ירוק (תקין)', yellow: 'צהוב (מעקב)', red: 'אדום (חריגה)' }[k]}>
+              <input type="number" step="any" value={Number.isFinite(f.thresholds[k]) ? f.thresholds[k] : ''} onChange={(e) => set('thresholds', { ...f.thresholds, [k]: num(e.target.value) })} /></Field>)}
+          </div>
+          {typeof preview.baseline === 'number' && Number.isFinite(f.targets[1])
+            ? <button type="button" className="link-btn small" onClick={() => { const b = preview.baseline as number, t2 = f.targets[1]; set('thresholds', { green: t2, yellow: Math.round(((b + t2) / 2) * 100) / 100, red: b }); }}>הצעה: ירוק = יעד שנה 2, אדום = ערך הבסיס, צהוב = האמצע</button>
+            : <p className="small muted">אין ערך בסיס מדוד — הספים נקבעים ידנית או אחרי מדידת הבסיס.</p>}
         </fieldset>
         <div className="form-grid">
           <Field label="15. פילוחים" hint="מופרדים בפסיק"><input value={f.breakdowns.join(', ')} onChange={(e) => set('breakdowns', e.target.value.split(',').map((x) => x.trim()).filter(Boolean))} /></Field>

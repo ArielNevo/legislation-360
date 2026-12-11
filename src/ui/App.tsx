@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useMemo, useState, type ComponentType } from
 import { gateEnabled, signOut } from '../auth/accessCode';
 import { ROLE_LABELS } from '../core/permissions';
 import { findExceptions } from '../core/rules';
+import { GLOBAL_VIEW_ROLES } from '../config/settings';
 import { pendingSuggestions } from '../core/ai';
 import type { Role } from '../core/types';
 import { Icon, Logo, fmtDate, type AnyIcon } from './kit';
@@ -84,7 +85,9 @@ export function App() {
   const roles = [...new Set(people.map((p) => p.role))] as Role[];
   const hits = useMemo(() => findExceptions(t, today), [t, today]);
   const mine = hits.filter((h) => h.owner_id === me.id).length;
-  const critical = new Set(hits.filter((h) => h.severity === 'critical').map((h) => h.item_id)).size;
+  // Badge is per user: global roles see all critical units, others only the units that are theirs.
+  const isMineUnit = (id: string) => { const i = t.legislative_items.find((x) => x.id === id); return !!i && (i.lead_referent_id === me.id || i.drafter_id === me.id); };
+  const critical = new Set(hits.filter((h) => h.severity === 'critical' && (GLOBAL_VIEW_ROLES.includes(me.role) || h.owner_id === me.id || isMineUnit(h.item_id))).map((h) => h.item_id)).size;
   const pending = pendingSuggestions(t).length;
   const counts: Record<string, number> = { dashboard: critical, mine, ai: pending };
 

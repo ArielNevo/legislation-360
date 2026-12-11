@@ -2,6 +2,7 @@
 import type { GateState, Indicator, MeasurementGate, Person, TableName, Tables } from './types';
 import { isMissing, TOOL_TYPES, GOAL_TYPES } from './types';
 import { canApproveGate } from './permissions';
+import { INDICATOR_LIMITS } from '../config/measurement';
 
 export class ValidationError extends Error {
   constructor(public problems: string[]) {
@@ -89,7 +90,18 @@ export function validateWrite(
       if (!String(after.source ?? '').trim()) errs.push('חובה לציין מקור לתצפית');
       break;
     case 'indicators': { // V6
-      errs.push(...indicatorProblems(after as unknown as Indicator));
+      const ind = after as unknown as Indicator;
+      errs.push(...indicatorProblems(ind));
+      // M4: the 10/5 cap is enforced here, not only in the UI.
+      if (!ind.deleted_at) {
+        const owner = ind.item_id ? 'item_id' : 'card_id';
+        const key = ind.item_id ?? ind.card_id;
+        const peers = t.indicators.filter((i) => !i.deleted_at && i.id !== ind.id && key && i[owner] === key);
+        const wasActive = before && !(before as unknown as Indicator).deleted_at;
+        if (!wasActive && peers.length >= INDICATOR_LIMITS.total) errs.push(`לכל היותר ${INDICATOR_LIMITS.total} מדדים לפריט`);
+        const wasCore = wasActive && (before as unknown as Indicator).core;
+        if (ind.core && !wasCore && peers.filter((i) => i.core).length >= INDICATOR_LIMITS.core) errs.push(`לכל היותר ${INDICATOR_LIMITS.core} מדדי ליבה`);
+      }
       break;
     }
     case 'measurement_gates': { // V7 lifecycle

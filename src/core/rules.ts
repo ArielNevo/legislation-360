@@ -49,6 +49,13 @@ export function workUnits(items: LegislativeItem[]): LegislativeItem[] {
 }
 export const activeUnits = (t: Pick<Tables, 'legislative_items'>) => workUnits(t.legislative_items).filter((i) => !i.commencement_date);
 
+/** Approver blocks, counted on the item that holds the request (a split chapter included). One definition for the dashboard metric and the coordination screen. */
+export const isApproverBlock = (c: { role: string; status: string }) => c.role === 'approver' && (c.status === 'objects' || c.status === 'no_response');
+export function approverBlockedIds(t: Pick<Tables, 'legislative_items' | 'coordination_requests'>): string[] {
+  const live = new Set(t.legislative_items.filter((i) => !i.deleted_at && !i.commencement_date).map((i) => i.id));
+  return [...new Set(t.coordination_requests.filter((c) => !c.deleted_at && isApproverBlock(c) && live.has(c.item_id)).map((c) => c.item_id))];
+}
+
 /* ---------------- exceptions ---------------- */
 export const GATE1_BEFORE_STAGE = 'st03'; // הפצת תזכיר
 export const GATE2_BEFORE_STAGE = 'st09'; // הנחה על שולחן הכנסת
@@ -131,7 +138,8 @@ export function findExceptions(t: Tables, today: string): ExceptionHit[] {
   for (const it of units) {
     if (it.commencement_date) continue;
     const o = ord(it.stage_id);
-    const since = it.updated_at.slice(0, 10);
+    // Stable 'since': an unrelated edit must not reset an exception's age (updated_at would). Best known start = creation.
+    const since = it.created_at.slice(0, 10);
     if (!it.lead_referent_id) add('no_lead_referent', it.id, it.created_at.slice(0, 10), undefined, leadOf);
     if (!it.drafter_id && o >= ord('st05')) add('drafting_unassigned', it.id, since, undefined, draftLead);
     const g1 = gate(it.id, 1), g2 = gate(it.id, 2);
@@ -151,7 +159,7 @@ export function findExceptions(t: Tables, today: string): ExceptionHit[] {
   for (const k of t.tasks) if (!k.deleted_at && k.status !== 'done' && k.due < today)
     add(k.blocks_milestone_id ? 'task_blocking_overdue' : 'task_overdue', parentOf(k.item_id), k.due, k.title, k.owner_id);
   for (const c of t.coordination_requests) if (!c.deleted_at && c.role === 'approver' && c.status === 'no_response')
-    add('coordination_no_response', parentOf(c.item_id), c.updated_at.slice(0, 10), c.party);
+    add('coordination_no_response', parentOf(c.item_id), c.created_at.slice(0, 10), c.party);
   for (const ind of t.indicators) {
     if (ind.deleted_at || !ind.item_id) continue;
     const ml = t.measurement_gates.find((g) => g.item_id === ind.item_id && g.gate === 1)?.measurement_owner_id;
