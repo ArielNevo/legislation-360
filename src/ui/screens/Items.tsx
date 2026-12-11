@@ -50,8 +50,8 @@ export function Items() {
   ];
   const shown = COLS.filter((c) => cols.includes(c.key));
 
-  // "Blocked": an approver objects / does not respond, or an overdue task blocks a milestone (same rules as the dashboard).
-  const blocked = useMemo(() => new Set([...approverBlockedIds(t), ...hits.filter((h) => h.kind === 'task_blocking_overdue').map((h) => h.item_id)]), [t, hits]);
+  // "Blocked" = an approver objects or does not respond: the same population as the dashboard metric and the coordination screen.
+  const blocked = useMemo(() => new Set(approverBlockedIds(t)), [t]);
   const rows = t.legislative_items.filter((i) => !i.deleted_at && visibleItem(me, i)).filter((i) => {
     if (scope !== 'all' && i.commencement_date) return false;
     if (scope === 'blocked' && !blocked.has(i.id)) return false;
@@ -99,7 +99,7 @@ export function Items() {
         <input id="q" type="search" placeholder="חיפוש בכותרת, בחוק או ברפרנט" value={q} onChange={(e) => setQ(e.target.value)} onBlur={() => q && log('items', 'filter', 'q')} />
         <label className="sr-only" htmlFor="scope">היקף</label>
         <select id="scope" value={scope} onChange={(e) => setScope(e.target.value as 'active')}>
-          <option value="active">פריטים פעילים</option><option value="mine">רק שלי</option><option value="blocked">חסומים</option><option value="all">כולל חוקים בתוקף</option>
+          <option value="active">פריטים פעילים</option><option value="mine">רק שלי</option><option value="blocked">חסומים ע"י גורם מאשר</option><option value="all">כולל חוקים בתוקף</option>
         </select>
         <label className="sr-only" htmlFor="sev">חומרה</label>
         <select id="sev" value={sev} onChange={(e) => setSev(e.target.value)}>

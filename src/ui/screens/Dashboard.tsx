@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { computeAll, metric } from '../../config/metrics';
 import { KEY_DATES, THRESHOLDS } from '../../config/settings';
 import { canSeeWorkload, ROLE_LABELS } from '../../core/permissions';
-import { activeUnits, daysBetween, EXCEPTION_ACTION, EXCEPTION_LABELS, findExceptions, type ExceptionKind } from '../../core/rules';
+import { activeUnits, approverBlockedIds, daysBetween, isApproverBlock, EXCEPTION_ACTION, EXCEPTION_LABELS, findExceptions, type ExceptionKind } from '../../core/rules';
 import { loadSnapshots, yesterdayOf } from '../../core/snapshots';
 import { readJSON, writeJSON } from '../../core/storage';
 import { HBars, LineChart } from '../charts';
@@ -45,7 +45,8 @@ export function Dashboard() {
 
   // approver concentration
   const blocks = new Map<string, Set<string>>();
-  for (const c of t.coordination_requests) if (c.role === 'approver' && (c.status === 'objects' || c.status === 'no_response')) {
+  const blockedIds = new Set(approverBlockedIds(t)); // same population as the approver-blocks metric and the coordination screen
+  for (const c of t.coordination_requests) if (!c.deleted_at && blockedIds.has(c.item_id) && isApproverBlock(c)) {
     const s = blocks.get(c.party) ?? new Set(); s.add(c.item_id); blocks.set(c.party, s);
   }
   const blockRows = [...blocks.entries()].sort((a, b) => b[1].size - a[1].size).slice(0, 6)

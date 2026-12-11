@@ -90,6 +90,7 @@ export function App() {
   const critical = new Set(hits.filter((h) => h.severity === 'critical' && (GLOBAL_VIEW_ROLES.includes(me.role) || h.owner_id === me.id || isMineUnit(h.item_id))).map((h) => h.item_id)).size;
   const pending = pendingSuggestions(t).length;
   const counts: Record<string, number> = { dashboard: critical, mine, ai: pending };
+  const COUNT_LABEL: Record<string, string> = { dashboard: GLOBAL_VIEW_ROLES.includes(me.role) ? 'פריטים במצב קריטי' : 'פריטים קריטיים באחריותך', mine: 'חריגים באחריותך', ai: 'הצעות ממתינות לאישור' };
 
   const [base, ...rest] = route.split('/');
   const isItem = base === 'item';
@@ -129,7 +130,7 @@ export function App() {
                 <li key={r.key} style={{ display: 'block', padding: 0, border: 0 }}>
                   <a href={`#/${r.key}`} aria-current={!isItem && match.key === r.key ? 'page' : undefined}>
                     <Icon name={r.icon} />{r.label}
-                    {counts[r.key] ? <span className="count" aria-label={`${counts[r.key]} פריטים`}>{counts[r.key]}</span> : null}
+                    {counts[r.key] ? <span className="count" aria-label={`${counts[r.key]} ${COUNT_LABEL[r.key] ?? 'פריטים'}`} title={`${counts[r.key]} ${COUNT_LABEL[r.key] ?? 'פריטים'}`}>{counts[r.key]}</span> : null}
                   </a>
                 </li>
               ))}

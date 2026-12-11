@@ -55,12 +55,15 @@ export async function initRuntime(): Promise<void> {
       onError: (m) => remoteError?.(m),
     });
     serverMe = r.me;
+    appToday = r.today;
     repo = r;
   }
   repo.subscribe(() => { tick++; });
 }
 
 let tick = 0;
+/** Business 'today': the demo date in memory mode, the server's date in remote mode. */
+let appToday = DEMO_TODAY;
 
 const ME_KEY = 'l360.me';
 let toastSeq = 1;
@@ -84,7 +87,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     if (RUNTIME !== 'memory') return; setMeState(p); writeJSON(ME_KEY, p.id); track(p.role, 'shell', 'role_switch', p.role); }, []);
   const log = useCallback((screen: string, event: TelemetryEvent, detail?: string) => track(me.role, screen, event, detail), [me.role]);
   const reset = useCallback(() => { if (RUNTIME === 'memory') { resetDb(); location.reload(); } }, []);
-  const value = useMemo(() => ({ repo, me, setMe, today: DEMO_TODAY, toasts, notify, dismiss, restored, reset, log, runtime: RUNTIME }),
+  const value = useMemo(() => ({ repo, me, setMe, today: appToday, toasts, notify, dismiss, restored, reset, log, runtime: RUNTIME }),
     [me, setMe, toasts, notify, dismiss, reset, log]);
   return <C.Provider value={value}>{children}</C.Provider>;
 }

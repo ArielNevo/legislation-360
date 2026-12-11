@@ -47,6 +47,9 @@ export class RemoteRepository implements Repository {
   private constructor(private transport: Transport, private opts: RemoteOptions) {}
 
   /** Connect and load the first snapshot. Rejects when the user is not recognised. */
+  /** Business date as the server sees it (falls back to the build-time option). */
+  get today() { return this.opts.today; }
+
   static async connect(transport: Transport, opts: RemoteOptions): Promise<RemoteRepository> {
     const r = new RemoteRepository(transport, opts);
     await r.refresh();
@@ -57,6 +60,7 @@ export class RemoteRepository implements Repository {
     const res = await this.transport.send({ kind: 'snapshot' });
     if (!res.ok) throw new Error(res.error.message);
     this.me = res.me;
+    if (res.today) this.opts.today = res.today;
     this.mirror = new MemoryRepository(res.data!, { today: this.opts.today }, res.audit ?? []);
     this.emit();
   }

@@ -18,7 +18,7 @@
    "title": "יצירת רשומה דילגה על כללי הרשאה (שער מאושר, פריט/משימה של אחר)",
    "files": "src/core/permissions.ts, src/core/repository.ts",
    "status": "fixed",
-   "resolution": "canCreate + בדיקה שדה-שדה ביצירה; בדיקה 'H2'"
+   "resolution": "canCreate + בדיקה שדה-שדה; שער נולד 'טרם התחיל' ואחד לכל פריט ומספר שער (סבב אימות 1 מצא שארית — תוקנה)"
   },
   {
    "id": "H3",
@@ -36,7 +36,7 @@
    "title": "שעון המערכת בחותמות זמן; 'מאז' של חריג התאפס בכל עריכה; שרתים על תאריך הדגמה",
    "files": "src/core/rules.ts, server/http/main.ts, gas/src/Code.js",
    "status": "fixed",
-   "resolution": "חותמות מעוגנות ל'היום' של האפליקציה; since=created_at; בייצור התאריך האמיתי בישראל"
+   "resolution": "since=created_at (ההתחלה הידועה); שרתים בתאריך אמיתי בייצור; הממשק מקבל את 'היום' מהשרת (N1)"
   },
   {
    "id": "M2",
@@ -54,7 +54,7 @@
    "title": "ערך בסיס הומצא (0 בייצוא, יעד שנה 1 בגרף, ספים נגזרים ונדרסים)",
    "files": "src/core/measurement.ts, src/ui/measure.tsx, src/seed/seed.ts",
    "status": "fixed",
-   "resolution": "ייצוא null+'יש למדוד'; ספים (שדה 13) נערכים ידנית; הצעה רק כשיש בסיס מדוד"
+   "resolution": "אין ערך בסיס או ספים מומצאים: ייצוא null/ריק, seed ia4 נוקה, ספים ריקים כברירת מחדל; עיגון קווי התרחיש ביעד שנה 1 מסומן 'הנחה; יש לאמת'"
   },
   {
    "id": "M4",
@@ -63,7 +63,7 @@
    "title": "תקרת 10 מדדים / 5 ליבה רק בממשק",
    "files": "src/core/validation.ts, src/config/measurement.ts",
    "status": "fixed",
-   "resolution": "INDICATOR_LIMITS נאכף ב-validateWrite; בדיקה 'M4'"
+   "resolution": "תקרה אחת לחוק/נושא (פריט + כרטיסים משויכים), גם בהעברת item_id; מדד בלי שיוך נדחה"
   },
   {
    "id": "M5",
@@ -72,7 +72,7 @@
    "title": "פערי ספירה: חסימות 16 מול 17; פריטים 29 מול 28",
    "files": "src/core/rules.ts, src/config/metrics.ts, src/ui/screens/Items.tsx",
    "status": "fixed",
-   "resolution": "הגדרה אחת approverBlockedIds (17=17); הרשימה סופרת יחידות עבודה (28) ומציגה פרק מפוצל כשורת קיבוץ"
+   "resolution": "הגדרה אחת לחסימות (17) בלוח, בתיאומים, בתצוגת 'חסומים' ובגרף הריכוז; 28 יחידות עבודה בכל המקומות"
   },
   {
    "id": "M6",
@@ -81,7 +81,7 @@
    "title": "תג אדום בניווט הוא ספירה גלובלית לכל משתמש",
    "files": "src/ui/App.tsx, src/config/settings.ts",
    "status": "fixed",
-   "resolution": "GLOBAL_VIEW_ROLES; לרפרנט/מבנה רק יחידות שלו"
+   "resolution": "תג לפי משתמש עם תווית נגישה מפורשת"
   },
   {
    "id": "M7",
@@ -135,7 +135,7 @@
    "title": "שגיאת הרשאה הציגה קודים טכניים",
    "files": "src/core/repository.ts",
    "status": "fixed",
-   "resolution": "הודעה בעברית עם שם התפקיד; הפרט הטכני ב-detail"
+   "resolution": "הודעות הרשאה, שערים ותאריכים בעברית"
   },
   {
    "id": "L6",
@@ -171,7 +171,7 @@
    "title": "מסמכי שחרור חסרים; README מגזים",
    "files": "qa/*, README.md",
    "status": "fixed",
-   "resolution": "ISSUES.json, ISSUE_BACKLOG.csv, REMEDIATION_PLAN.md, RELEASE_CHECKLIST.md, RELEASE_DECISION.he.md; README תוקן"
+   "resolution": "מסמכי שחרור, README ו-Code.js תוקנו"
   },
   {
    "id": "P1",
@@ -190,6 +190,60 @@
    "files": "-",
    "status": "open",
    "resolution": "נדרש אישור הבעלים לפני מיזוג ל-main"
+  },
+  {
+   "id": "N1",
+   "severity": "high",
+   "area": "runtime",
+   "title": "בפיילוט/ייצור 'היום' בממשק קפוא בתאריך ההדגמה",
+   "files": "src/ui/store.tsx, src/core/remote.ts, src/core/server.ts",
+   "status": "fixed",
+   "resolution": "השרת מחזיר today ב-snapshot; הממשק והמראה משתמשים בו"
+  },
+  {
+   "id": "N2",
+   "severity": "medium",
+   "area": "security",
+   "title": "id ו-created_at ניתנים לשינוי ב-update (זמן ריצה בזיכרון)",
+   "files": "src/core/repository.ts",
+   "status": "fixed",
+   "resolution": "נדחה ב-PermissionError; בדיקה 'N2'"
+  },
+  {
+   "id": "N3",
+   "severity": "medium",
+   "area": "audit",
+   "title": "הלקוח בוחר via ומצמיד origin ביצירה",
+   "files": "src/core/server.ts, src/core/repository.ts",
+   "status": "fixed",
+   "resolution": "via מוגבל לפי תפקיד; origin ביצירה רק ב-import/ai_suggestion; בדיקה 'N3'"
+  },
+  {
+   "id": "N4",
+   "severity": "medium",
+   "area": "data-integrity",
+   "title": "ביטול דורס שינוי מאוחר של משתמש אחר",
+   "files": "src/core/repository.ts",
+   "status": "fixed",
+   "resolution": "ConflictError אם השדה השתנה מאז; בדיקה 'N4'"
+  },
+  {
+   "id": "N5",
+   "severity": "low",
+   "area": "data-integrity",
+   "title": "ביטול מחיקה רכה לא עושה דבר",
+   "files": "src/core/repository.ts",
+   "status": "open",
+   "resolution": "סמוי: אין פעולת מחיקה בממשק"
+  },
+  {
+   "id": "N6",
+   "severity": "low",
+   "area": "permissions",
+   "title": "כרטיס עצמאי שנוצר בלי author_id לא ניתן לעריכה ע\"י יוצרו",
+   "files": "src/core/permissions.ts",
+   "status": "open",
+   "resolution": "לקבוע author_id בצד השרת ביצירה"
   }
  ]
 }

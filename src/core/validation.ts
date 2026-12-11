@@ -3,6 +3,7 @@ import type { GateState, Indicator, MeasurementGate, Person, TableName, Tables }
 import { isMissing, TOOL_TYPES, GOAL_TYPES } from './types';
 import { canApproveGate } from './permissions';
 import { INDICATOR_LIMITS } from '../config/measurement';
+import { statusDef } from '../config/statuses';
 
 export class ValidationError extends Error {
   constructor(public problems: string[]) {
@@ -82,7 +83,7 @@ export function validateWrite(
       break;
     }
     case 'milestones': // V2 dates
-      for (const f of ['planned_original', 'planned_current']) if (!isIsoDate(after[f])) errs.push(`תאריך לא תקין: ${f}`);
+      for (const [f, label] of [['planned_original', 'מועד מקורי'], ['planned_current', 'מועד נוכחי']]) if (!isIsoDate(after[f])) errs.push(`תאריך לא תקין: ${label}`);
       if (after.actual && (!isIsoDate(after.actual) || String(after.actual) > today)) errs.push('מועד בפועל לא יכול להיות אחרי היום');
       break;
     case 'observations': // V4
@@ -94,22 +95,30 @@ export function validateWrite(
       const ind = after as unknown as Indicator;
       errs.push(...indicatorProblems(ind));
       // M4: the 10/5 cap is enforced here, not only in the UI.
-      if (!ind.deleted_at) {
-        const owner = ind.item_id ? 'item_id' : 'card_id';
-        const key = ind.item_id ?? ind.card_id;
-        const peers = t.indicators.filter((i) => !i.deleted_at && i.id !== ind.id && key && i[owner] === key);
-        const wasActive = before && !(before as unknown as Indicator).deleted_at;
-        if (!wasActive && peers.length >= INDICATOR_LIMITS.total) errs.push(`לכל היותר ${INDICATOR_LIMITS.total} מדדים לפריט`);
-        const wasCore = wasActive && (before as unknown as Indicator).core;
-        if (ind.core && !wasCore && peers.filter((i) => i.core).length >= INDICATOR_LIMITS.core) errs.push(`לכל היותר ${INDICATOR_LIMITS.core} מדדי ליבה`);
+      // One cap per law/topic: an item's own indicators and those of cards attached to it count together.
+      const group = (i: Pick<Indicator, 'item_id' | 'card_id'>) =>
+        i.item_id ?? (i.card_id ? t.measurement_cards.find((c) => c.id === i.card_id)?.item_id ?? `card:${i.card_id}` : undefined);
+      const g = group(ind);
+      if (!g) errs.push('מדד חייב להיות משויך לפריט או לכרטיס מדידה');
+      else if (!ind.deleted_at) {
+        const prev = before as unknown as Indicator | undefined;
+        const sameGroup = !!prev && !prev.deleted_at && group(prev) === g;
+        const peers = t.indicators.filter((i) => !i.deleted_at && i.id !== ind.id && group(i) === g);
+        if (!sameGroup && peers.length >= INDICATOR_LIMITS.total) errs.push(`לכל היותר ${INDICATOR_LIMITS.total} מדדים לחוק או לנושא`);
+        if (ind.core && !(sameGroup && prev!.core) && peers.filter((i) => i.core).length >= INDICATOR_LIMITS.core) errs.push(`לכל היותר ${INDICATOR_LIMITS.core} מדדי ליבה`);
       }
       break;
     }
     case 'measurement_gates': { // V7 lifecycle
       const from = (before?.state ?? 'not_started') as GateState;
       const to = after.state as GateState;
+      if (!before) {
+        // H2: a gate is born "not started" and there is one gate per (item, gate number); it then moves only through the lifecycle.
+        if (to !== 'not_started') errs.push('שער חדש נפתח במצב "טרם התחיל"');
+        if (t.measurement_gates.some((x) => !x.deleted_at && x.item_id === after.item_id && x.gate === after.gate)) errs.push(`לפריט כבר יש שער ${String(after.gate)}`);
+      }
       if (before && from !== to) {
-        if (!GATE_TRANSITIONS[from].includes(to)) errs.push(`מעבר לא חוקי בשער: ${from} → ${to}`);
+        if (!GATE_TRANSITIONS[from].includes(to)) errs.push(`מעבר לא חוקי בשער: ${statusDef('gate', from).label} ← ${statusDef('gate', to).label}`);
         if ((to === 'approved' || to === 'returned') && !canApproveGate(actor)) errs.push('רק אחראי מדידה מאשר או מחזיר שער');
         if (to === 'returned' && !String(after.reason ?? '').trim()) errs.push('החזרה מחייבת נימוק');
         if (from === 'approved' && actor.role !== 'admin') errs.push('פתיחה מחדש של שער מאושר — מנהל מערכת בלבד');

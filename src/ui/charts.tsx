@@ -129,7 +129,7 @@ export function ScenarioChart({ ind, targets, obs = [], commencement }: { ind: I
         refs={finalTarget !== undefined ? [{ label: `קו יעד: ${fmtNum(finalTarget, 1)}${unitShort}`, value: finalTarget, color: 'var(--target-line)', dash: '12 5' }] : []}
         unit={ind.unit} height={250} />
       <p className="caption">
-        Baseline: {base === undefined ? 'יש למדוד' : `${fmtNum(base, 1)} ${ind.unit}`} | יעד: {finalTarget === undefined ? '—' : `${fmtNum(finalTarget, 1)} ${ind.unit}`} | כישלון: {tg.at(-1)?.failure === undefined ? '—' : `${fmtNum(tg.at(-1)!.failure, 1)} ${ind.unit}`}
+        Baseline: {base === undefined ? 'יש למדוד (קווי התרחיש מעוגנים זמנית ביעד שנה 1 — הנחה; יש לאמת אחרי מדידת הבסיס)' : `${fmtNum(base, 1)} ${ind.unit}`} | יעד: {finalTarget === undefined ? '—' : `${fmtNum(finalTarget, 1)} ${ind.unit}`} | כישלון: {tg.at(-1)?.failure === undefined ? '—' : `${fmtNum(tg.at(-1)!.failure, 1)} ${ind.unit}`}
         {' · '}{ind.higher_is_better ? 'כיוון רצוי: עלייה' : 'כיוון רצוי: ירידה'}
       </p>
     </div>

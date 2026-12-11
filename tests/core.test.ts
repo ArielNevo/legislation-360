@@ -287,3 +287,51 @@ describe('review fixes L1, L4, L6', () => {
     expect(() => repo.update('legislative_items', 'it01', { title: 'x' }, 999, person('management'))).toThrow(PermissionError);
   });
 });
+
+describe('verifier findings N1–N4, H2 gates, M4 groups, M3 seed', () => {
+  it('N2: id and created_at cannot be patched', () => {
+    const { repo, person } = setup();
+    const lead = person('arrangements_lead');
+    const it0 = repo.get('legislative_items', 'it01')!;
+    expect(() => repo.update('legislative_items', 'it01', { id: 'it_hijack' } as never, it0.version, lead)).toThrow(PermissionError);
+    expect(() => repo.update('legislative_items', 'it01', { created_at: '2020-01-01' } as never, it0.version, lead)).toThrow(PermissionError);
+  });
+  it('N3: provenance cannot be attached to a direct create', () => {
+    const { repo, person } = setup();
+    const lead = person('arrangements_lead');
+    expect(() => repo.create('tasks', { item_id: 'it01', title: 'x', owner_id: lead.id, due: '2027-01-01', status: 'open', origin: { title: { original: 'F', source: 'x' } } } as never, lead)).toThrow(PermissionError);
+  });
+  it('N4: undo does not overwrite a later change by someone else', () => {
+    const { repo, person } = setup();
+    const lead = person('arrangements_lead'), admin = person('admin');
+    const a = repo.get('legislative_items', 'it01')!;
+    repo.update('legislative_items', 'it01', { pages_done: 1 }, a.version, lead);
+    const ids = repo.lastAuditIds();
+    const b = repo.get('legislative_items', 'it01')!;
+    repo.update('legislative_items', 'it01', { pages_done: 2 }, b.version, admin);
+    expect(() => repo.undo(ids, lead)).toThrow(ConflictError);
+    expect(repo.get('legislative_items', 'it01')!.pages_done).toBe(2);
+  });
+  it('H2: gates are born not_started and unique per item', () => {
+    const { repo, person } = setup();
+    const ml = person('measurement_lead');
+    expect(() => repo.create('measurement_gates', { item_id: 'it01', gate: 1, state: 'approved' } as never, ml)).toThrow();
+    expect(() => repo.create('measurement_gates', { item_id: 'it01', gate: 1, state: 'not_started' } as never, ml)).toThrow(ValidationError);
+  });
+  it('M4: item and attached-card indicators share one cap; unassigned indicators are rejected', () => {
+    const { t, repo, person } = setup();
+    const admin = person('admin');
+    const tmpl = t.indicators.find((i) => i.card_id === 'mc1')!;
+    const { id: _i, version: _v, created_at: _c, updated_at: _u, item_id: _it, ...base } = tmpl;
+    expect(() => repo.create('indicators', { ...base, card_id: undefined, core: false } as never, admin)).toThrow(ValidationError);
+    expect(() => { for (let n = 0; n < 12; n++) repo.create('indicators', { ...base, code: `Y-${n}`, core: false } as never, admin); }).toThrow(ValidationError);
+    const grp = t.indicators.filter((i) => !i.deleted_at && (i.item_id === 'it01' || i.card_id === 'mc1'));
+    expect(grp.length).toBeLessThanOrEqual(10);
+  });
+  it('M3: the missing-baseline seed indicator exports no thresholds and no baseline date', () => {
+    const { t } = setup();
+    const ia4 = t.indicators.find((i) => i.id === 'ia4')!;
+    expect(Number.isFinite(ia4.thresholds.red)).toBe(false);
+    expect(ia4.baseline_date).toBeUndefined();
+  });
+});

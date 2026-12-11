@@ -1,22 +1,28 @@
 ﻿id,severity,area,title,files,status,resolution
 H1,high,security,שינוי origin בלבד עקף בדיקת הרשאה ויומן,src/core/repository.ts,fixed,"origin משתנה רק יחד עם השדה שהוא מתאר, נבדק ונרשם ביומן; בדיקה: tests/core.test.ts 'H1'"
-H2,high,security,"יצירת רשומה דילגה על כללי הרשאה (שער מאושר, פריט/משימה של אחר)","src/core/permissions.ts, src/core/repository.ts",fixed,canCreate + בדיקה שדה-שדה ביצירה; בדיקה 'H2'
+H2,high,security,"יצירת רשומה דילגה על כללי הרשאה (שער מאושר, פריט/משימה של אחר)","src/core/permissions.ts, src/core/repository.ts",fixed,canCreate + בדיקה שדה-שדה; שער נולד 'טרם התחיל' ואחד לכל פריט ומספר שער (סבב אימות 1 מצא שארית — תוקנה)
 H3,high,data-integrity,מזהה מצד הלקוח הוחלף ויצר רשומות יתומות בסנכרון,"src/core/repository.ts, src/core/remote.ts",fixed,מזהה תקין ופנוי נשמר; remote שולח את המזהה; בדיקה 'H3'
-M1,medium,rules,שעון המערכת בחותמות זמן; 'מאז' של חריג התאפס בכל עריכה; שרתים על תאריך הדגמה,"src/core/rules.ts, server/http/main.ts, gas/src/Code.js",fixed,חותמות מעוגנות ל'היום' של האפליקציה; since=created_at; בייצור התאריך האמיתי בישראל
+M1,medium,rules,שעון המערכת בחותמות זמן; 'מאז' של חריג התאפס בכל עריכה; שרתים על תאריך הדגמה,"src/core/rules.ts, server/http/main.ts, gas/src/Code.js",fixed,since=created_at (ההתחלה הידועה); שרתים בתאריך אמיתי בייצור; הממשק מקבל את 'היום' מהשרת (N1)
 M2,medium,ux,ביטול חלקי: רק הכתיבה האחרונה בוטלה,src/ui/store.tsx,fixed,useWrite אוסף את כל רשומות היומן שנוצרו בפעולה
-M3,medium,measurement,"ערך בסיס הומצא (0 בייצוא, יעד שנה 1 בגרף, ספים נגזרים ונדרסים)","src/core/measurement.ts, src/ui/measure.tsx, src/seed/seed.ts",fixed,ייצוא null+'יש למדוד'; ספים (שדה 13) נערכים ידנית; הצעה רק כשיש בסיס מדוד
-M4,medium,measurement,תקרת 10 מדדים / 5 ליבה רק בממשק,"src/core/validation.ts, src/config/measurement.ts",fixed,INDICATOR_LIMITS נאכף ב-validateWrite; בדיקה 'M4'
-M5,medium,consistency,פערי ספירה: חסימות 16 מול 17; פריטים 29 מול 28,"src/core/rules.ts, src/config/metrics.ts, src/ui/screens/Items.tsx",fixed,הגדרה אחת approverBlockedIds (17=17); הרשימה סופרת יחידות עבודה (28) ומציגה פרק מפוצל כשורת קיבוץ
-M6,medium,ux,תג אדום בניווט הוא ספירה גלובלית לכל משתמש,"src/ui/App.tsx, src/config/settings.ts",fixed,GLOBAL_VIEW_ROLES; לרפרנט/מבנה רק יחידות שלו
+M3,medium,measurement,"ערך בסיס הומצא (0 בייצוא, יעד שנה 1 בגרף, ספים נגזרים ונדרסים)","src/core/measurement.ts, src/ui/measure.tsx, src/seed/seed.ts",fixed,"אין ערך בסיס או ספים מומצאים: ייצוא null/ריק, seed ia4 נוקה, ספים ריקים כברירת מחדל; עיגון קווי התרחיש ביעד שנה 1 מסומן 'הנחה; יש לאמת'"
+M4,medium,measurement,תקרת 10 מדדים / 5 ליבה רק בממשק,"src/core/validation.ts, src/config/measurement.ts",fixed,"תקרה אחת לחוק/נושא (פריט + כרטיסים משויכים), גם בהעברת item_id; מדד בלי שיוך נדחה"
+M5,medium,consistency,פערי ספירה: חסימות 16 מול 17; פריטים 29 מול 28,"src/core/rules.ts, src/config/metrics.ts, src/ui/screens/Items.tsx",fixed,"הגדרה אחת לחסימות (17) בלוח, בתיאומים, בתצוגת 'חסומים' ובגרף הריכוז; 28 יחידות עבודה בכל המקומות"
+M6,medium,ux,תג אדום בניווט הוא ספירה גלובלית לכל משתמש,"src/ui/App.tsx, src/config/settings.ts",fixed,תג לפי משתמש עם תווית נגישה מפורשת
 M7,medium,telemetry,חציון זמן-לסגירה שבור (מפתחות שונים); קליקי drill-down לא נרשמו,"src/core/telemetry.ts, src/ui/screens/Dashboard.tsx",fixed,"אותו מפתח kind:item; drilldown נרשם (יעד בלבד, בלי מזהים אישיים)"
 L1,low,import,תאריכים בלתי אפשריים (31.02) התקבלו,"src/core/importer.ts, src/core/validation.ts",fixed,בדיקת round-trip; בדיקה 'L1'
 L2,low,measurement,מיפוי תצפית לשנה שונה בגרף (round) ובאבחנה (ceil),src/ui/charts.tsx,fixed,הגרף משתמש ב-measurementYear
 L3,low,measurement,"ייצוא מדדין: y5 ליעד שנה 4, npv לא מהוון, irr=0",src/core/measurement.ts,open,תלוי באישור פורמט מדדין (TODO: לאשר)
 L4,low,security,CSV ללא הגנת הזרקת נוסחאות,src/ui/kit.tsx,fixed,תאים שמתחילים ב-= + - @ מקבלים '; בדיקה 'L4'
-L5,low,ux,שגיאת הרשאה הציגה קודים טכניים,src/core/repository.ts,fixed,הודעה בעברית עם שם התפקיד; הפרט הטכני ב-detail
+L5,low,ux,שגיאת הרשאה הציגה קודים טכניים,src/core/repository.ts,fixed,"הודעות הרשאה, שערים ותאריכים בעברית"
 L6,low,security,בדיקת גרסה לפני הרשאה (409 במקום 403),src/core/repository.ts,fixed,הרשאה קודם; בדיקה 'L6'
 L7,low,security,ALLOW_SEED אפשרי בייצור; מפתחות מדריך לא באותיות קטנות,"server/http/main.ts, src/core/server.ts",fixed,אין זריעה כש-NODE_ENV=production; מפתחות מנורמלים
 L8,low,ux,"פערי UX מהבריף (סינון שלב/סוג, תצוגת חסומים, קיבוץ 'שלי', 'החלטה היום')",src/ui/screens/*,partial,"נוספו סינון שלב/סוג, 'חסומים', קיבוץ באיחור/היום/השבוע/בהמשך, אזהרות וימים פתוחים; קו קצב נדרש בגרף העמודים — פתוח"
-L9,low,docs,מסמכי שחרור חסרים; README מגזים,"qa/*, README.md",fixed,"ISSUES.json, ISSUE_BACKLOG.csv, REMEDIATION_PLAN.md, RELEASE_CHECKLIST.md, RELEASE_DECISION.he.md; README תוקן"
+L9,low,docs,מסמכי שחרור חסרים; README מגזים,"qa/*, README.md",fixed,"מסמכי שחרור, README ו-Code.js תוקנו"
 P1,high,architecture,אין זהות ושרת מאושרים לפיילוט/ייצור (IAP / Apps Script) — דורש אישור היקף נפרד,"server/, gas/",open,נבנה שלד בלבד; לפי הנחיה B: היקף נפרד באישור
 P2,medium,process,UAT אנושי לא בוצע,-,open,נדרש אישור הבעלים לפני מיזוג ל-main
+N1,high,runtime,בפיילוט/ייצור 'היום' בממשק קפוא בתאריך ההדגמה,"src/ui/store.tsx, src/core/remote.ts, src/core/server.ts",fixed,השרת מחזיר today ב-snapshot; הממשק והמראה משתמשים בו
+N2,medium,security,id ו-created_at ניתנים לשינוי ב-update (זמן ריצה בזיכרון),src/core/repository.ts,fixed,נדחה ב-PermissionError; בדיקה 'N2'
+N3,medium,audit,הלקוח בוחר via ומצמיד origin ביצירה,"src/core/server.ts, src/core/repository.ts",fixed,via מוגבל לפי תפקיד; origin ביצירה רק ב-import/ai_suggestion; בדיקה 'N3'
+N4,medium,data-integrity,ביטול דורס שינוי מאוחר של משתמש אחר,src/core/repository.ts,fixed,ConflictError אם השדה השתנה מאז; בדיקה 'N4'
+N5,low,data-integrity,ביטול מחיקה רכה לא עושה דבר,src/core/repository.ts,open,סמוי: אין פעולת מחיקה בממשק
+N6,low,permissions,"כרטיס עצמאי שנוצר בלי author_id לא ניתן לעריכה ע""י יוצרו",src/core/permissions.ts,open,לקבוע author_id בצד השרת ביצירה

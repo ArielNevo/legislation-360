@@ -207,7 +207,7 @@ export function buildSeed(): Tables {
     ind('ia1', 'it01', 'IND-MLK-001', 'רישיונות ייבוא שהונפקו', 'output', 4, [12, 18, 22, 25], true, 'רישיונות', { card_id: 'mc1', data_source: 'רשות המסים – מערכת שער עולמי (דמה)', balancing_indicator: 'שיעור רישיונות שלא נוצלו', baseline_date: '2026-06-30' }),
     ind('ia2', 'it01', 'IND-MLK-002', 'מחיר סל מוצרי חלב', 'outcome', 100, [97, 94, 92, 90], false, 'נקודות מדד', { card_id: 'mc1', data_source: 'הלמ"ס – מדד המחירים לצרכן (דמה)', balancing_indicator: 'מגוון המוצרים על המדף', baseline_date: '2026-06-30' }),
     ind('ia3', 'it01', 'IND-MLK-003', 'נתח השוק של שלושת היצרנים הגדולים', 'impact', 85, [82, 78, 74, 70], false, '%', { card_id: 'mc1', core: false, data_source: 'רשות התחרות – סקר שוק שנתי (דמה)', balancing_indicator: '' }),
-    ind('ia4', 'it05', 'IND-BUS-001', 'מספר מפעילי תחבורה ציבורית', 'output', 0, [6, 7, 8, 9], true, 'מפעילים', { baseline: { missing: 'not_done' }, limitations: '', data_source: 'משרד התחבורה – רישיונות קווים (דמה)' }),
+    ind('ia4', 'it05', 'IND-BUS-001', 'מספר מפעילי תחבורה ציבורית', 'output', 0, [6, 7, 8, 9], true, 'מפעילים', { baseline: { missing: 'not_done' }, baseline_date: undefined, baseline_source: undefined, thresholds: { green: NaN, yellow: NaN, red: NaN }, limitations: '', data_source: 'משרד התחבורה – רישיונות קווים (דמה)' }),
   ];
   const allInds = [...enacted.indicators, ...activeInds];
   const indicator_targets: IndicatorTarget[] = allInds.flatMap((x) => {

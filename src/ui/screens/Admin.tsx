@@ -3,7 +3,7 @@ import { ROLE_LABELS } from '../../core/permissions';
 import { aiEnabled, setAiEnabled } from '../../core/ai';
 import { readTelemetry, usageSummary } from '../../core/telemetry';
 import { readJSON } from '../../core/storage';
-import { DEMO_TODAY, EXCEPTION_SEVERITY, THRESHOLDS } from '../../config/settings';
+import { EXCEPTION_SEVERITY, THRESHOLDS } from '../../config/settings';
 import { EXCEPTION_LABELS, type ExceptionKind } from '../../core/rules';
 import { Card, downloadFile, Empty, fmtDate, Icon, Modal, PageHead, Tabs, toCSV } from '../kit';
 import { HBars } from '../charts';
@@ -60,7 +60,7 @@ function Audit() {
 }
 
 function Settings() {
-  const { me } = useStore();
+  const { me, today, runtime } = useStore();
   const [ai, setAi] = useState(aiEnabled());
   return (
     <div className="grid c2">
@@ -70,7 +70,7 @@ function Settings() {
       </Card>
       <Card title="ספים (לקריאה)" sub="מוגדרים בקובץ src/config/settings.ts. שינוי — באישור בעל המוצר בלבד.">
         <dl className="kv small">
-          <dt>תאריך ההדגמה</dt><dd className="num">{fmtDate(DEMO_TODAY)}</dd>
+          <dt>{runtime === 'memory' ? 'תאריך ההדגמה' : 'תאריך המערכת'}</dt><dd className="num">{fmtDate(today)}</dd>
           <dt>עמודים רבים מול המועד</dt><dd>מעל {THRESHOLDS.pagesBehind} עמודים בשלבי ההבניה</dd>
           <dt>חלון תצפית</dt><dd>{THRESHOLDS.observationLeadDays} ימים לפני ועד {THRESHOLDS.observationGraceDays} ימים אחרי נקודת מדידה</dd>
           <dt>סף התראה לשיעור קריטיים</dt><dd>{THRESHOLDS.criticalShareAlarm * 100}%</dd>

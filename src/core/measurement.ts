@@ -99,9 +99,10 @@ export function toMeddadin(card: MeasurementCard, inds: Indicator[], targets: In
         id: i.code, name: i.name, type: typeMap[i.type], axis: axisOf(i.type) === 'tool' ? 'TOOL' : 'TARGET', isCore: i.core,
         definition: i.definition, formula: i.formula, unit: i.unit, dataSource: i.data_source, collectionMethod: i.collection_method,
         dataQuality: (i.data_quality_level ?? 'medium').toUpperCase(),
-        baseline: { value: base, date: i.baseline_date ?? '', source: isMissing(i.baseline) ? 'יש למדוד' : i.baseline_source ?? i.data_source },
+        baseline: { value: base, date: base === null ? '' : i.baseline_date ?? '', source: isMissing(i.baseline) ? 'יש למדוד' : i.baseline_source ?? i.data_source },
         targets: { y1: i.targets[0], y3: i.targets[2], y5: i.targets[3] },
-        thresholds: { green: String(i.thresholds.green), yellow: String(i.thresholds.yellow), red: String(i.thresholds.red) },
+        // Unset thresholds (no measured baseline yet) are exported empty, never as 0.
+        thresholds: { green: thrText(i.thresholds?.green), yellow: thrText(i.thresholds?.yellow), red: thrText(i.thresholds?.red) },
         reportingFrequency: i.frequency, segmentations: i.breakdowns, responsibleBody: i.owner, limitations: i.limitations,
         relatedIndicators: [], legalBasis: i.legal_basis, counterMetric: { name: i.balancing_indicator, risk: i.goodhart_risk ?? '', value: '' },
         scenarioData: [...(base === null ? [] : [{ year: 0, success: base, failure: base, target: base }]), ...tg.map((x) => ({ year: x.year, success: x.success, failure: x.failure, target: x.target }))],
@@ -117,3 +118,7 @@ export function defaultScenarios(baseline: number | undefined, targets: number[]
   const b = baseline ?? targets[0] ?? 0;
   return targets.map((tg, i) => ({ year: i + 1, target: tg, success: Math.round((b + (tg - b) * 1.15) * 10) / 10, failure: Math.round((b + (tg - b) * 0.25) * 10) / 10 }));
 }
+
+/** A threshold is set only when it is a finite number (persisted NaN becomes null). */
+export const thrSet = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+const thrText = (v: unknown) => (thrSet(v) ? String(v) : '');

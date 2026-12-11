@@ -2,8 +2,8 @@
 //
 // Identity: Session.getActiveUser().getEmail() — requires the web app to run "as the user accessing it"
 // inside the ministry's Workspace domain. The client never sends who it is.
-// Storage: one JSON document per table + the audit log in Drive-backed script storage (a Sheet tab per
-// table is the next step). All calls are serialised with LockService.
+// Storage: a Google Sheet (DB_SPREADSHEET_ID), hidden "db" tab, one cell-chunked JSON row per table plus the
+// audit log (see sheetStore_). All calls are serialised with LockService.
 
 function doGet() {
   return HtmlService.createHtmlOutputFromFile('Index')

@@ -17,7 +17,7 @@ export type Op =
 
 export type ErrorType = 'conflict' | 'permission' | 'validation' | 'bad_request' | 'unknown_user' | 'error';
 export type OpResult =
-  | { ok: true; me: Person; data?: Tables; audit?: AuditEntry[]; row?: unknown; auditIds?: string[] }
+  | { ok: true; me: Person; data?: Tables; audit?: AuditEntry[]; row?: unknown; auditIds?: string[]; today?: string }
   | { ok: false; error: { type: ErrorType; message: string } };
 
 /** Persistence port. Implementations: JSON file (tested), Postgres via Drizzle (scaffold), Apps Script sheet (scaffold). */
@@ -26,7 +26,9 @@ export interface Store {
   save(data: Tables, audit: AuditEntry[]): void;
 }
 
-const VIA: AuditEntry['via'][] = ['direct', 'import', 'ai_suggestion', 'undo'];
+/** The client may only claim the import path with an import role; 'undo' and 'sync' are server-assigned (N3). */
+const viaFor = (v: unknown, me: Person): AuditEntry['via'] =>
+  v === 'ai_suggestion' ? 'ai_suggestion' : v === 'import' && (me.role === 'arrangements_lead' || me.role === 'admin') ? 'import' : 'direct';
 const isTable = (t: unknown): t is TableName => typeof t === 'string' && (TABLE_NAMES as string[]).includes(t);
 const bad = (message: string): OpResult => ({ ok: false, error: { type: 'bad_request', message } });
 
@@ -49,7 +51,8 @@ export function handle(store: Store, op: Op, identity: string | null | undefined
   const me = resolveActor(data, identity, directory);
   if (!me) return { ok: false, error: { type: 'unknown_user', message: 'המשתמש אינו מוכר במערכת. פנו למנהל המערכת.' } };
   if (!op || typeof op !== 'object') return bad('בקשה לא תקינה');
-  if (op.kind === 'snapshot') return { ok: true, me, data: visibleTables(data), audit };
+  // The server's business date travels with the snapshot, so the client never computes with a different 'today' (N1).
+  if (op.kind === 'snapshot') return { ok: true, me, data: visibleTables(data), audit, today };
 
   let dirty = false;
   const repo = new MemoryRepository(data, { today, onChange: () => { dirty = true; } }, audit);
@@ -59,11 +62,11 @@ export function handle(store: Store, op: Op, identity: string | null | undefined
       case 'update':
         if (!isTable(op.table) || typeof op.id !== 'string' || typeof op.expectedVersion !== 'number' || !op.patch || typeof op.patch !== 'object') return bad('עדכון לא תקין');
         if ('id' in op.patch || 'version' in op.patch || 'created_at' in op.patch) return bad('אי אפשר לשנות שדות מערכת');
-        row = repo.update(op.table, op.id, op.patch as never, op.expectedVersion, me, VIA.includes(op.via!) ? op.via : 'direct');
+        row = repo.update(op.table, op.id, op.patch as never, op.expectedVersion, me, viaFor(op.via, me));
         break;
       case 'create':
         if (!isTable(op.table) || !op.data || typeof op.data !== 'object') return bad('יצירה לא תקינה');
-        row = repo.create(op.table, op.data as NewRow<typeof op.table>, me, VIA.includes(op.via!) ? op.via : 'direct');
+        row = repo.create(op.table, op.data as NewRow<typeof op.table>, me, viaFor(op.via, me));
         break;
       case 'delete':
         if (!isTable(op.table) || typeof op.id !== 'string' || typeof op.expectedVersion !== 'number') return bad('מחיקה לא תקינה');

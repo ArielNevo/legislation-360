@@ -167,3 +167,27 @@ The mirror assigns one id and the server another; later operations queued with t
 | (a) Public synthetic-data demo | **Conditional Go** | The data is fictional, the app is local-only, with no external calls, 0 axe violations (Chromium) and correct KPIs. Before showing it as "permissions enforced in the Repository" and "every write audited", fix H1 and H2 (small changes) and M1 and M2, or soften the README claims. Firefox and Safari behaviour is not verified. Human UAT is required. |
 | (b) Controlled pilot (Apps Script) | **No-Go** | H1 and H2 (authorisation and audit gaps in the shared server handler), H3 (data corruption in the remote client), M1, an Apps Script runtime that was never deployed, and no cross-browser or real-user testing. |
 | (c) Production | **No-Go** | Everything blocking the pilot, plus: unverified IAP JWT (spoofable header confirmed), Postgres store never compiled or run, Docker image not built, no backups or pen-test, and no load or concurrency test across instances. |
+
+---
+
+## Addendum A — verification round 1 (independent agent, HEAD 3854e85, 2026-12-11)
+
+A fresh reviewer agent re-checked every finding against the code (it read the code, wrote temporary probe tests, and changed no tracked files).
+
+| Finding | Verdict at 3854e85 |
+|---|---|
+| H1, H3, M2, M7, L1, L2, L4, L6, L7 | Fixed |
+| H2 | Partial: gates could be created already `submitted`/`approved`, and duplicated per (item, gate) |
+| M1 | Partial: in pilot/production the UI's "today" was still the demo date (N1) |
+| M3 | Partial: seed indicator `ia4` kept thresholds derived from a placeholder 0; new indicators defaulted to 0/0/0; scenario lines anchored on the year-1 target |
+| M4 | Partial: the cap could be bypassed by moving `item_id`, by splitting item vs attached card, or with no item/card |
+| M5, M6, L5, L8, L9 | Partial |
+| L3 | Open (Meddadin format awaiting confirmation) |
+
+New defects: **N1** (High, pilot/prod) frozen UI date in remote runtimes; **N2** (Medium) `id`/`created_at` patchable in the memory runtime; **N3** (Medium) client-chosen audit `via` and forgeable `origin` on create; **N4** (Medium) undo overwrote later changes by others; **N5** (Low, latent) undo of a soft delete is a no-op; **N6** (Low) a standalone card created by a referent without `author_id` becomes uneditable for them.
+
+Recommendation at 3854e85: demo **conditional Go**, pilot **No-Go**, production **No-Go**.
+
+### Developer response (after round 1)
+Fixed N1–N4, H2 remainder (gate born `not_started`, one per item and gate number), M4 remainder (one cap per law/topic across item and attached cards; unassigned indicators rejected), M3 remainder (unset thresholds stay empty everywhere; seed `ia4` cleaned; scenario caption marks the year-1 anchor as "הנחה; יש לאמת"), M5/M6 remainder (single "blocked" definition; badge labelled), H3 id prefix, L5 (Hebrew gate/date messages), L9 (Code.js comment, docs). Not fixed: N5 (latent: no delete action in the UI), N6, L3, the pace line (L8), IAP JWT verification and the rest of the production scope.
+Evidence: `npm test` 55/55; `npm run build`, `build:server`, `build:gas` pass; sweep 72 pages 0 problems / 0 axe; flows 17/17; HTTP smoke (403 for an unauthorised stale write, server date in the snapshot, system-field patch rejected, CSP, no PII in logs).

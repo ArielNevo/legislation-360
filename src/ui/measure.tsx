@@ -4,7 +4,7 @@
 import { useState } from 'react';
 import { canApproveGate, canWrite, ctxFromTables } from '../core/permissions';
 import { gateReadiness, indicatorProblems } from '../core/validation';
-import { defaultScenarios } from '../core/measurement';
+import { defaultScenarios, thrSet } from '../core/measurement';
 import { INDICATOR_TYPES, UNIVERSAL_INDICATORS } from '../config/measurement';
 import { axisOf, INDICATOR_ORDER, isMissing, MISSING_LABEL, type Indicator, type IndicatorType, type LegislativeItem, type MeasurementGate } from '../core/types';
 import { Drawer, Field, fmtDate, fmtNum, Icon, Modal, StatusBadge, Term } from './kit';
@@ -99,7 +99,7 @@ export function IndicatorCard({ ind, commencement, onEdit, compact }: { ind: Ind
     ['8. מקור נתונים', ind.data_source], ['9. שיטת איסוף', ind.collection_method], ['10. איכות נתונים', ind.data_quality],
     ['11. ערך בסיס', <>{baselineText(ind)}{ind.baseline_date && ` · ${fmtDate(ind.baseline_date)}`}{ind.baseline_source && ` · ${ind.baseline_source}`}</>],
     ['12. יעדים שנים 1–4', <span className="num">{ind.targets.map((v) => fmtNum(v, 1)).join(' · ')}</span>],
-    ['13. ספים', `ירוק ${fmtNum(ind.thresholds.green, 1)} · צהוב ${fmtNum(ind.thresholds.yellow, 1)} · אדום ${fmtNum(ind.thresholds.red, 1)}`],
+    ['13. ספים', [ind.thresholds?.green, ind.thresholds?.yellow, ind.thresholds?.red].some(thrSet) ? `ירוק ${thrSet(ind.thresholds.green) ? fmtNum(ind.thresholds.green, 1) : '—'} · צהוב ${thrSet(ind.thresholds.yellow) ? fmtNum(ind.thresholds.yellow, 1) : '—'} · אדום ${thrSet(ind.thresholds.red) ? fmtNum(ind.thresholds.red, 1) : '—'}` : 'טרם נקבעו (ייקבעו אחרי מדידת הבסיס)'],
     ['14. תדירות', ind.frequency], ['15. פילוחים', ind.breakdowns.join(', ')], ['16. אחראי', ind.owner],
     ['17. מגבלות (חובה)', ind.limitations || <b style={{ color: 'var(--critical-ink)' }}>חסר — שדה חובה</b>],
     ['18. עודכן', fmtDate(ind.updated)], ['19. מדד מאזן (Goodhart)', <>{ind.balancing_indicator || '—'}{ind.goodhart_risk && <span className="muted"> · סיכון: {ind.goodhart_risk}</span>}</>],
@@ -129,7 +129,7 @@ export function IndicatorCard({ ind, commencement, onEdit, compact }: { ind: Ind
 const blank = (itemId?: string, cardId?: string, n = 1): Omit<Indicator, 'id' | 'version' | 'created_at' | 'updated_at'> => ({
   item_id: itemId, card_id: cardId, name: '', code: `IND-${(itemId ?? cardId ?? 'NEW').toUpperCase().slice(0, 6)}-${String(n).padStart(3, '0')}`, definition: '', rationale: '', type: 'output', formula: '', unit: '%',
   data_source: '', collection_method: 'מנהלי', data_quality: 'בינונית', data_quality_level: 'medium', baseline: { missing: 'not_done' }, targets: [0, 0, 0, 0],
-  thresholds: { green: 0, yellow: 0, red: 0 }, frequency: 'שנתי', breakdowns: [], owner: '', limitations: '', updated: '', balancing_indicator: '', goodhart_risk: '', legal_basis: '', core: true, higher_is_better: true,
+  thresholds: { green: NaN, yellow: NaN, red: NaN }, frequency: 'שנתי', breakdowns: [], owner: '', limitations: '', updated: '', balancing_indicator: '', goodhart_risk: '', legal_basis: '', core: true, higher_is_better: true,
 });
 
 type Draft = Omit<Indicator, 'id' | 'version' | 'created_at' | 'updated_at'> & Partial<Indicator>;
@@ -210,7 +210,7 @@ export function IndicatorEditor({ itemId, cardId, ind, onClose, count = 0, templ
           <legend className="small"><b>13. ספים (ירוק / צהוב / אדום)</b></legend>
           <div className="form-grid" style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' }}>
             {(['green', 'yellow', 'red'] as const).map((k) => <Field key={k} label={{ green: 'ירוק (תקין)', yellow: 'צהוב (מעקב)', red: 'אדום (חריגה)' }[k]}>
-              <input type="number" step="any" value={Number.isFinite(f.thresholds[k]) ? f.thresholds[k] : ''} onChange={(e) => set('thresholds', { ...f.thresholds, [k]: num(e.target.value) })} /></Field>)}
+              <input type="number" step="any" value={thrSet(f.thresholds?.[k]) ? f.thresholds[k] : ''} onChange={(e) => set('thresholds', { ...f.thresholds, [k]: num(e.target.value) })} /></Field>)}
           </div>
           {typeof preview.baseline === 'number' && Number.isFinite(f.targets[1])
             ? <button type="button" className="link-btn small" onClick={() => { const b = preview.baseline as number, t2 = f.targets[1]; set('thresholds', { green: t2, yellow: Math.round(((b + t2) / 2) * 100) / 100, red: b }); }}>הצעה: ירוק = יעד שנה 2, אדום = ערך הבסיס, צהוב = האמצע</button>

@@ -97,6 +97,8 @@ export class MemoryRepository implements Repository {
     if (idx < 0) throw new Error(`לא נמצאה רשומה ${id}`);
     const row = rows[idx];
     const p = patch as Record<string, unknown>;
+    // Identity and system timestamps are never patched (N2): renaming a row would orphan its children.
+    for (const f of ['id', 'version', 'created_at', 'updated_at']) if (f in p) throw new PermissionError(actor.role, table, f);
     // Permission before version: an unauthorised caller gets 403, never the current row version (409).
     const ctx0 = ctxFromTables(this.data);
     for (const f of Object.keys(p)) if (!SYSTEM_FIELDS.has(f) && !canWrite(actor, table, f, row as unknown as Record<string, unknown>, p[f], ctx0)) throw new PermissionError(actor.role, table, f);
@@ -130,7 +132,9 @@ export class MemoryRepository implements Repository {
     // A client-generated id (pilot/production mirror) is kept when well-formed and unused, so rows that
     // reference it in the same session stay linked; otherwise the repository assigns one.
     const wanted = (data as { id?: unknown }).id;
-    const id = typeof wanted === 'string' && ID_RE.test(wanted) && !(this.data[table] as Row[]).some((r) => r.id === wanted) ? wanted : newId(table.slice(0, 3));
+    const id = typeof wanted === 'string' && ID_RE.test(wanted) && !(this.data[table] as Row[]).some((r) => r.id === wanted) ? wanted : newId(table.replace(/_/g, '').slice(0, 3)); // 'ai_suggestions' → 'ais_…' (matches ID_RE)
+    // Provenance on a new row is accepted only from the import and suggestion paths (N3).
+    if ((data as { origin?: unknown }).origin !== undefined && via !== 'import' && via !== 'ai_suggestion') throw new PermissionError(actor.role, table, 'origin');
     const row = { ...data, id, version: 1, created_at: at, updated_at: at } as unknown as RowOf<T>;
     const r = row as unknown as Record<string, unknown>;
     this.check(table, actor, undefined, r, Object.keys(r).filter((f) => !SYSTEM_FIELDS.has(f) && r[f] !== undefined), {});
@@ -155,6 +159,17 @@ export class MemoryRepository implements Repository {
       if (e.field === '*') g.patch.deleted_at = this.now();
       else g.patch[e.field] = e.old_value;
       byRow.set(key, g);
+    }
+    // Undo must not silently overwrite a later change by someone else (N4): every field must still hold the value this action wrote.
+    const latest = new Map<string, unknown>();
+    for (const e of [...entries].reverse()) if (e.field !== '*') latest.set(`${e.table}:${e.row_id}:${e.field}`, e.new_value);
+    for (const g of byRow.values()) {
+      const row = this.get(g.table, g.id) as unknown as Record<string, unknown> | undefined;
+      if (!row) continue;
+      for (const f of Object.keys(g.patch)) {
+        const k = `${g.table}:${g.id}:${f}`;
+        if (latest.has(k) && JSON.stringify(row[f]) !== JSON.stringify(latest.get(k))) throw new ConflictError(row.version as number, row.version as number);
+      }
     }
     for (const g of byRow.values()) {
       const row = this.get(g.table, g.id);

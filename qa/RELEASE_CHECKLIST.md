@@ -6,11 +6,11 @@ Status as of 2026-12-11 (demo date). ✅ verified with evidence · ⚠️ partia
 | # | Gate | Command | Result | Evidence |
 |---|---|---|---|---|
 | 1 | Type check (app + server) | `npm run typecheck` | ✅ clean | CI job `ci.yml` |
-| 2 | Unit tests | `npm test` | ✅ 49/49 | `tests/*.test.ts` (incl. H1–H3, M4, M5, M7, L1, L4, L6) |
+| 2 | Unit tests | `npm test` | ✅ 55/55 | `tests/*.test.ts` (incl. H1–H3, M3–M5, M7, N2–N4, L1, L4, L6) |
 | 3 | Build (Pages, server, GAS) | `npm run build`, `build:server`, `build:gas` | ✅ | CI |
 | 4 | Screen sweep: 18 routes × 4 widths, axe WCAG 2.1 AA, overflow, foreign storage keys | `node qa/e2e/sweep.cjs` | ✅ 72 pages, 0 problems, 0 axe violations, no foreign keys | `qa/evidence/sweep.json` |
 | 5 | Flows: role landing, KPI = list, badge = summary, keyboard, undo, negative permission, demo date at clock 2030 | `node qa/e2e/flows.cjs` | ✅ 17/17 | `qa/evidence/flows.json` |
-| 6 | HTTP runtime smoke (403 without identity, 403 permission, 409 conflict, traversal, CSP, no PII in logs) | manual, `server/README.md` | ✅ (before L6/L7 changes; re-run on pilot build) | session log |
+| 6 | HTTP runtime smoke (403 without identity, 403 permission, 409 conflict, traversal, CSP, no PII in logs) | manual, `server/README.md` | ✅ re-run after round-1 fixes: 403 unauthorised stale write, server date in snapshot (N1), system-field patch 400, CSP, no PII | session log |
 
 ## Mandatory requirements
 | Requirement | Status | Note |
