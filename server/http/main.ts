@@ -1,8 +1,8 @@
 // Production runtime (scaffold): one Node process on Cloud Run, behind Identity-Aware Proxy (IAP).
 //
-// - Identity comes ONLY from the IAP header `x-goog-authenticated-user-email`. Outside production a
-//   developer may set DEV_IDENTITY; in production that variable is ignored. Verifying the IAP JWT
-//   (`x-goog-iap-jwt-assertion`) is part of the separately approved identity scope — see server/README.md.
+// - Identity: in production ONLY the verified IAP JWT (`x-goog-iap-jwt-assertion`, see ./iap.ts) with
+//   IAP_AUDIENCE set; without it every request is refused (fail closed). Outside production the plain IAP
+//   e-mail header or DEV_IDENTITY is accepted for local runs.
 // - Every write runs through the shared handler (src/core/server.ts): permissions, validation,
 //   versions and the audit log are enforced here, not in the browser.
 // - Writes are serialised in-process. The JSON file store is for local runs and tests; the Postgres
@@ -12,6 +12,7 @@ import { readFile, stat } from 'node:fs/promises';
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import { handle, type Op, type Store } from '../../src/core/server';
+import { googleKeys, verifyIapJwt } from './iap';
 import { buildSeed } from '../../src/seed/seed';
 import { DEMO_TODAY } from '../../src/config/settings';
 import type { AuditEntry, Tables } from '../../src/core/types';
@@ -48,18 +49,29 @@ const store = fileStore(DATA_FILE);
 let chain: Promise<unknown> = Promise.resolve();
 const serial = <T>(f: () => T): Promise<T> => { const p = chain.then(f); chain = p.catch(() => undefined); return p; };
 
-function identity(req: IncomingMessage): string | null {
+const IAP_AUDIENCE = process.env.IAP_AUDIENCE ?? '';
+const iapKeys = googleKeys();
+if (PROD && !IAP_AUDIENCE) console.error('IAP_AUDIENCE is not set: every API request will be refused (fail closed).');
+
+async function identity(req: IncomingMessage): Promise<string | null> {
+  if (PROD) {
+    const jwt = req.headers['x-goog-iap-jwt-assertion'];
+    return verifyIapJwt(typeof jwt === 'string' ? jwt : undefined, IAP_AUDIENCE, iapKeys).catch(() => null);
+  }
   const iap = req.headers['x-goog-authenticated-user-email'];
   if (typeof iap === 'string') return iap.replace(/^accounts\.google\.com:/, '');
-  if (!PROD && process.env.DEV_IDENTITY) return process.env.DEV_IDENTITY;
-  return null;
+  return process.env.DEV_IDENTITY ?? null;
 }
 
 const SECURITY_HEADERS = {
+  'strict-transport-security': 'max-age=31536000; includeSubDomains',
+  'permissions-policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
+  'cross-origin-opener-policy': 'same-origin',
+  'cross-origin-resource-policy': 'same-origin',
   'x-content-type-options': 'nosniff',
   'referrer-policy': 'same-origin',
   'x-frame-options': 'DENY',
-  'content-security-policy': "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self'; media-src 'self'; frame-ancestors 'none'",
+  'content-security-policy': "default-src 'self'; script-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; media-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
 };
 const STATUS: Record<string, number> = { conflict: 409, permission: 403, validation: 422, bad_request: 400, unknown_user: 403, error: 500 };
 const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.json': 'application/json', '.mp4': 'video/mp4', '.webm': 'video/webm', '.vtt': 'text/vtt', '.jpg': 'image/jpeg', '.png': 'image/png' };
@@ -83,9 +95,14 @@ async function readBody(req: IncomingMessage): Promise<string> {
 async function api(req: IncomingMessage, res: ServerResponse) {
   if (req.method !== 'POST') return send(res, 405, '{"ok":false}');
   if (!String(req.headers['content-type'] ?? '').startsWith('application/json')) return send(res, 415, '{"ok":false}');
+  // CSRF defence in depth: a browser request from another origin is refused (JSON content type already forces a preflight).
+  const origin = req.headers.origin;
+  if (typeof origin === 'string' && origin !== 'null') { try { if (new URL(origin).host !== req.headers.host) return send(res, 403, '{"ok":false}'); } catch { return send(res, 403, '{"ok":false}'); } }
   let op: Op;
   try { op = JSON.parse(await readBody(req)); } catch { return send(res, 400, JSON.stringify({ ok: false, error: { type: 'bad_request', message: 'בקשה לא תקינה' } })); }
-  const who = identity(req);
+  const who = await identity(req);
+  // Anonymous or unverified callers are refused before any data is loaded.
+  if (!who) return send(res, 403, JSON.stringify({ ok: false, error: { type: 'unknown_user', message: 'נדרשת הזדהות ארגונית' } }));
   const out = await serial(() => handle(store, op, who, DIRECTORY, today()));
   // Log the operation without personal data: kind, table and outcome only.
   console.log(JSON.stringify({ at: new Date().toISOString(), op: op?.kind, table: (op as { table?: string })?.table, ok: out.ok, err: out.ok ? undefined : out.error.type }));

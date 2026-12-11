@@ -1,0 +1,3 @@
+#!/bin/sh
+# Blocks commits that contain real data or secrets. Enable once per clone:  git config core.hooksPath .githooks
+exec node scripts/check-data.mjs --staged

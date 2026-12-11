@@ -1,3 +1,4 @@
+import { isSafeUrl } from '../../core/validation';
 import { useEffect, useMemo, useState } from 'react';
 import { canWrite, ctxFromTables } from '../../core/permissions';
 import { ACTIVITY_TYPES } from '../../config/measurement';
@@ -168,7 +169,7 @@ export function ItemPage({ id, anchor }: { id: string; anchor?: string }) {
 
       <div className="grid c2">
         <Card id="documents" title="מסמכים">
-          {docs.length === 0 ? <Empty title="אין קישורים למסמכים">בפיילוט המסמכים נשארים ב-Drive, והמערכת שומרת רק קישור.</Empty> : <ul>{docs.map((d) => <li key={d.id}><a href={d.url} target="_blank" rel="noreferrer noopener">{d.title}</a></li>)}</ul>}
+          {docs.length === 0 ? <Empty title="אין קישורים למסמכים">בפיילוט המסמכים נשארים ב-Drive, והמערכת שומרת רק קישור.</Empty> : <ul>{docs.map((d) => <li key={d.id}>{isSafeUrl(d.url) ? <a href={d.url} target="_blank" rel="noreferrer noopener">{d.title}</a> : <span title="קישור לא תקין נחסם">{d.title} (קישור חסום)</span>}</li>)}</ul>}
         </Card>
         <Card id="history" title="היסטוריית שינויים" sub="15 השינויים האחרונים בפריט ובחלקיו">
           {audit.length === 0 ? <Empty title="אין שינויים בפריט מאז טעינת הנתונים" /> : (

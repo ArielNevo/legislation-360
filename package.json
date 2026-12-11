@@ -12,7 +12,9 @@
     "typecheck": "tsc --noEmit -p . && tsc --noEmit -p server",
     "build:server": "rolldown server/http/main.ts --platform node --format esm --file server/dist/main.mjs",
     "build:gas": "node scripts/build-gas.mjs",
-    "start:server": "node server/dist/main.mjs"
+    "start:server": "node server/dist/main.mjs",
+    "check-data": "node scripts/check-data.mjs",
+    "prepare": "git config core.hooksPath .githooks || true"
   },
   "dependencies": {
     "react": "^19.3.1",

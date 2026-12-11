@@ -14,3 +14,14 @@ gas/dist/
 gas/.web/
 gas/.clasp.json
 data/
+
+# Secrets and credentials never enter the repository
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+credentials*.json
+service-account*.json
+.clasprc.json

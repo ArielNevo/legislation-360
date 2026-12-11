@@ -24,11 +24,12 @@ USER_DIRECTORY='{"lead@example.test":"p01","ref@example.test":"p04"}' npm run st
 | `USER_DIRECTORY` | JSON map e-mail → person id. Mount as a secret; never commit. |
 | `DATA_FILE` | JSON store path (local/dev only). |
 | `ALLOW_SEED=1` | Seed fictional demo data when the store is empty. Never in production. |
+| `IAP_AUDIENCE` | **Required in production.** The IAP audience (`/projects/<number>/global/backendServices/<id>`). The server verifies the signed `x-goog-iap-jwt-assertion` (ES256, Google keys from `www.gstatic.com`, issuer, audience, expiry) and takes the user from its `email` claim. Unset → every API call is refused (fail closed). |
 | `DEV_IDENTITY` | Pretend identity for local runs. **Ignored when `NODE_ENV=production`.** |
 | `APP_TODAY` | Fixed "today". Default: the real date in Israel when `NODE_ENV=production`, otherwise the demo date. |
 
 ## Before production (open items, not done)
-1. Verify the IAP JWT (`x-goog-iap-jwt-assertion`, audience = backend service) instead of trusting the plain header; block direct ingress to the service (ingress = internal + load balancer).
+1. ~~Verify the IAP JWT~~ — done (`server/http/iap.ts`, unit-tested with a local key; not yet run against real IAP). Still required: block direct ingress to the service (ingress = internal + load balancer).
 2. Install `drizzle-orm` + `pg`, generate migrations from `pg-store.ts`, replace the file store, and run the conflict test against two instances.
 3. Cloud SQL backups, PITR, and a restore drill.
 4. Rate limiting and request-size limits at the load balancer; structured logs without personal data (the server already logs only op kind, table and outcome).

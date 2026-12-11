@@ -17,6 +17,11 @@ export class ValidationError extends Error {
 }
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
+/** Web links only (http/https). Used for stored links and before rendering any href from data. */
+export const isSafeUrl = (u: unknown): u is string => {
+  if (typeof u !== 'string') return false;
+  try { const p = new URL(u.trim()); return p.protocol === 'https:' || p.protocol === 'http:'; } catch { return false; }
+};
 /** Real calendar date only: the y/m/d must survive a round trip (2026-02-31 is rejected). */
 export const isIsoDate = (s: unknown) => typeof s === 'string' && ISO.test(s) && new Date(`${s}T00:00:00Z`).toISOString().slice(0, 10) === s;
 
@@ -151,6 +156,9 @@ export function validateWrite(
     case 'decisions_needed': // V8
       if ('resolution' in after && after.resolution !== undefined && !String(after.resolution).trim()) errs.push('נוסח ההכרעה ריק');
       if (!isIsoDate(after.due)) errs.push('מועד יעד לא תקין');
+      break;
+    case 'documents': // SEC: only web links; blocks javascript:/data: URLs (stored XSS on click)
+      if (!isSafeUrl(after.url)) errs.push('קישור למסמך חייב להתחיל ב-https:// או http://');
       break;
     case 'tasks':
       if (!String(after.title ?? '').trim()) errs.push('למשימה חייבת להיות כותרת');
