@@ -1,0 +1,40 @@
+name: Deploy demo to GitHub Pages
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency: { group: pages, cancel-in-progress: true }
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm test
+      - name: Build
+        env:
+          BASE_PATH: /${{ github.event.repository.name }}/
+          # Access-code layer. Set the ACCESS_CODE_HASH repository secret to change the code
+          # (npm run hash-code -- <code>). Set the variable ACCESS_GATE=off to disable the gate.
+          VITE_ACCESS_CODE_HASH: ${{ vars.ACCESS_GATE == 'off' && '' || secrets.ACCESS_CODE_HASH || '628e6415448bcf2c8f3444f3804314503aedce76f4ef4144646e69f6468c3b09' }}
+        run: npm run build
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: dist }
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

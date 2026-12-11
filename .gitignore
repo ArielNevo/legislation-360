@@ -1,0 +1,10 @@
+node_modules
+dist
+.env.local
+*.local
+# Real ministry data must never be committed
+data/real/
+*.xlsx
+!seed/**/*.xlsx
+*.real.*
+*.tsbuildinfo

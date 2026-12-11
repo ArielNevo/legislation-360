@@ -1,0 +1,207 @@
+// Fictional demo data only. All names and topics are invented. No real ministry data.
+import type {
+  CoordinationRequest, Decision, DecisionNeeded, Indicator, LegislativeItem, MeasurementGate, Milestone,
+  Observation, Person, ProcedureStage, Role, Row, Tables, Task,
+} from '../core/types';
+import { addMonths } from '../core/rules';
+
+export const DEMO_TODAY = '2026-12-11';
+const TS = '2026-11-01T08:00:00.000Z';
+const row = (id: string): Row => ({ id, version: 1, created_at: TS, updated_at: TS });
+
+// Deterministic PRNG so seed and tests are stable.
+let s = 42;
+const rnd = () => ((s = (s * 1103515245 + 12345) % 2 ** 31) / 2 ** 31);
+const pick = <T,>(xs: T[]) => xs[Math.floor(rnd() * xs.length)];
+
+const FIRST = ['נועה', 'יואב', 'מאיה', 'איתי', 'שירה', 'עומר', 'תמר', 'דניאל', 'הדס', 'אורי', 'ליאת', 'גיא', 'רוני', 'נדב', 'יעל', 'עידו', 'מיכל', 'אסף', 'ענבל', 'רועי'];
+const LAST = ['אלמוג', 'ברקן', 'גפני', 'דרור', 'הרפז', 'ורד', 'זיו', 'חרמון', 'טל', 'ינאי', 'כרמי', 'לבנון', 'מורג', 'נחשון', 'סהר', 'עפרוני', 'פלג', 'צור', 'קדם', 'רביב'];
+const UNITS = ['ייעוץ וחקיקה – כלכלי', 'ייעוץ וחקיקה – פלילי', 'ייעוץ וחקיקה – מנהלי', 'ייעוץ וחקיקה – אזרחי', 'יחידת ה-CDO', 'הבניית חקיקה'];
+
+function makePeople(): Person[] {
+  const roles: [Role, number][] = [
+    ['arrangements_lead', 2], ['drafting_lead', 1], ['referent', 34], ['drafter', 12],
+    ['measurement_lead', 3], ['management', 4], ['admin', 2], ['ministry_viewer', 2],
+  ];
+  const out: Person[] = [];
+  let n = 0;
+  for (const [role, count] of roles)
+    for (let i = 0; i < count; i++, n++)
+      out.push({ ...row(`p${String(n + 1).padStart(2, '0')}`), name: `${FIRST[n % 20]} ${LAST[(n * 7) % 20]}`, role, unit: role === 'drafter' ? UNITS[5] : role === 'measurement_lead' ? UNITS[4] : pick(UNITS.slice(0, 4)) });
+  return out; // 60 people
+}
+
+const STAGES: [string, ProcedureStage['group']][] = [
+  ['החלטה בחוברת המחליטים', 'decision'], ['תיאום ראשוני', 'coordination'], ['הפצת תזכיר', 'coordination'],
+  ['ועד"ש', 'coordination'], ['הבניה', 'drafting'], ['דיון אצל היועמ"שית', 'drafting'], ['נוסח סופי', 'drafting'],
+  ['אישור ממשלה', 'knesset'], ['הנחה על שולחן הכנסת', 'knesset'], ['קריאה ראשונה', 'knesset'],
+  ['דיון בוועדה', 'knesset'], ['קריאה שנייה ושלישית', 'knesset'], ['תחילה', 'in_force'],
+];
+
+const TOPICS = [
+  'רפורמה בייבוא מוצרי חלב', 'הסדרת שוק הפיקדונות הדיגיטליים', 'דיגיטציה בשירותי הממשלה', 'קיצור הליכי רישוי עסקים',
+  'תחרות בשוק התחבורה הציבורית', 'התייעלות ברשות המסים', 'אגרות בתי משפט', 'הסדרת השכרת דירות לטווח קצר',
+  'שוק האנרגיה המתחדשת', 'הפחתת רגולציה בייבוא מזון', 'מאגרי מידע ממשלתיים פתוחים', 'קנסות מנהליים בתעבורה',
+  'תמריצי מחקר ופיתוח', 'הסדר חוב רשויות מקומיות', 'שוק התקשורת הסלולרית', 'פיקוח על תוכניות חיסכון',
+  'הליכי תכנון ובנייה', 'מכרזי מים ותשתיות', 'תעריפי חניה עירונית', 'אכיפה פלילית בעבירות כלכליות',
+  'רישוי מקצועות בריאות', 'שוק הביטוח הסיעודי', 'הסדרת פסולת אריזות', 'רכש ממשלתי מרכזי',
+  'מיסוי דירות מגורים', 'שוק הבנקאות הקמעונאית', 'תמיכה בעסקים קטנים',
+];
+
+function makeItems(people: Person[]) {
+  const ref = people.filter((p) => p.role === 'referent');
+  const dr = people.filter((p) => p.role === 'drafter');
+  const decisions: Decision[] = [];
+  const items: LegislativeItem[] = [];
+  TOPICS.forEach((title, i) => {
+    const id = `it${String(i + 1).padStart(2, '0')}`;
+    decisions.push({ ...row(`dec${i + 1}`), cycle_id: 'cy2027', number: `${i + 1}`, title, page: 3 + i * 2, kind: i % 3 ? 'program' : 'efficiency', group: i % 2 ? 'fiscal' : 'structural', budget_linked: i % 4 !== 0 });
+    const stage = Math.min(11, Math.floor(rnd() * 11) + 1);
+    const pages = 8 + Math.floor(rnd() * 30);
+    items.push({
+      ...row(id), cycle_id: 'cy2027', decision_id: `dec${i + 1}`, title,
+      legislation_type: pick(['primary', 'amendment', 'amendment', 'temporary']),
+      amended_laws: [`חוק ${pick(['החברות', 'המים', 'רישוי עסקים', 'התקשורת', 'מס הכנסה', 'התכנון והבנייה'])}`],
+      policy_status: pick(['approved', 'approved', 'changed', 'draft']),
+      coordination_status: stage < 2 ? 'not_started' : pick(['in_progress', 'in_progress', 'dispute', 'agreed']),
+      drafting_status: stage < 5 ? (i % 5 === 0 ? 'not_assigned' : 'assigned') : pick(['drafting', 'review', 'done']),
+      stage_id: `st${String(stage).padStart(2, '0')}`,
+      pages_total: pages, pages_done: stage < 5 ? 0 : Math.floor(pages * Math.min(1, (stage - 4) / 4)),
+      lead_referent_id: i === 6 || i === 17 ? undefined : ref[i % ref.length].id,
+      drafter_id: i % 5 === 0 ? undefined : dr[i % dr.length].id,
+      criminal_aspect: i % 6 === 1 || title.includes('פלילית'),
+      last_confirmed: i % 3 ? DEMO_TODAY : '2026-12-09',
+    });
+  });
+  // Split chapter: digitization → two signs (sub-items)
+  items.push(
+    { ...items[2], ...row('it30'), parent_id: 'it03', title: 'סימן א׳: דיוור דיגיטלי', pages_total: 9, pages_done: 3, lead_referent_id: ref[5].id },
+    { ...items[2], ...row('it31'), parent_id: 'it03', title: 'סימן ב׳: מאגר ביומטרי', pages_total: 14, pages_done: 2, lead_referent_id: ref[6].id, criminal_aspect: true },
+  );
+  return { decisions, items };
+}
+
+/** Three laws already in force, each designed to fall in a different diagnosis cell. */
+function makeEnacted(people: Person[]) {
+  const ref = people.filter((p) => p.role === 'referent');
+  const cyc = 'cy2025';
+  const base = (id: string, title: string, commencement: string, extra: Partial<LegislativeItem> = {}): LegislativeItem => ({
+    ...row(id), cycle_id: cyc, decision_id: `dec_${id}`, title, legislation_type: 'amendment', amended_laws: ['חוק לדוגמה'],
+    policy_status: 'approved', coordination_status: 'agreed', drafting_status: 'done', stage_id: 'st13',
+    pages_total: 20, pages_done: 20, lead_referent_id: ref[10].id, criminal_aspect: false, commencement_date: commencement, ...extra,
+  });
+  const items = [
+    base('law1', 'פתיחת שוק מוצרי החלב לתחרות (דמה)', '2024-07-01'),
+    base('law2', 'קיצור זמני המתנה לרישיון עסק (דמה)', '2024-10-01'),
+    base('law3', 'הוראת שעה: הנחה באגרות לעסקים קטנים (דמה)', '2025-01-01', { legislation_type: 'temporary', expiry_date: '2027-12-31' }),
+  ];
+  const decisions: Decision[] = items.map((it, i) => ({ ...row(it.decision_id), cycle_id: cyc, number: `${40 + i}`, title: it.title, page: 10 + i, kind: 'program', group: 'structural', budget_linked: true }));
+
+  const ind = (id: string, item_id: string, name: string, type: Indicator['type'], baseline: number, targets: number[], higher: boolean, unit: string): Indicator => ({
+    ...row(id), item_id, name, code: id.toUpperCase(), definition: `${name} – כלל האוכלוסייה הרלוונטית`, rationale: 'מצמוד למטרת הפרק',
+    type, formula: 'סכום / מכנה', unit, data_source: 'למ"ס / נתוני המשרד המוביל (דמה)', collection_method: 'דיווח רבעוני', data_quality: 'בינונית – מבוסס דגימה',
+    baseline, baseline_date: '2024-01-01', targets, thresholds: { green: targets[1], yellow: (baseline + targets[1]) / 2, red: baseline },
+    frequency: 'רבעוני', breakdowns: ['אזור', 'גודל עסק'], owner: 'משרד מוביל – אגף כלכלה', limitations: 'השפעות מאקרו עשויות להטות',
+    updated: '2026-10-01', balancing_indicator: 'איכות השירות', legal_basis: 'סעיף 4', core: true, higher_is_better: higher,
+  });
+  const indicators: Indicator[] = [
+    // law1: tool achieved, goal achieved → works
+    ind('i1a', 'law1', 'מספר רישיונות ייבוא שהונפקו', 'output', 3, [10, 15, 18, 20], true, 'רישיונות'),
+    ind('i1b', 'law1', 'מדד מחירי מוצרי חלב', 'outcome', 100, [97, 94, 92, 90], false, 'נקודות מדד'),
+    // law2: tool achieved, goal not achieved → logic problem
+    ind('i2a', 'law2', 'שיעור בקשות שטופלו במסלול המקוצר', 'process', 0, [40, 60, 70, 80], true, '%'),
+    ind('i2b', 'law2', 'ימי המתנה חציוניים לרישיון', 'outcome', 120, [90, 70, 60, 50], false, 'ימים'),
+    // law3: tool not achieved, goal not achieved → implementation problem
+    ind('i3a', 'law3', 'עסקים שקיבלו את ההנחה', 'output', 0, [5000, 9000, 12000, 12000], true, 'עסקים'),
+    ind('i3b', 'law3', 'שיעור עסקים קטנים חדשים ששרדו שנתיים', 'impact', 55, [57, 60, 62, 62], true, '%'),
+  ];
+  const ob = (id: string, indicator_id: string, date: string, value: number): Observation =>
+    ({ ...row(id), indicator_id, date, value, source: 'דיווח משרד מוביל (דמה)', entered_by: 'p50' });
+  const observations: Observation[] = [
+    ob('o1', 'i1a', '2025-07-01', 12), ob('o2', 'i1a', '2026-07-01', 17),
+    ob('o3', 'i1b', '2025-07-01', 96), ob('o4', 'i1b', '2026-07-01', 93),
+    ob('o5', 'i2a', '2025-10-01', 45), ob('o6', 'i2a', '2026-10-01', 64),
+    ob('o7', 'i2b', '2025-10-01', 118), ob('o8', 'i2b', '2026-10-01', 115),
+    ob('o9', 'i3a', '2026-01-01', 1800), ob('o10', 'i3b', '2026-01-01', 54),
+  ];
+  return { items, decisions, indicators, observations };
+}
+
+export function buildSeed(): Tables {
+  s = 42;
+  const people = makePeople();
+  const { decisions, items } = makeItems(people);
+  const enacted = makeEnacted(people);
+  const allItems = [...items, ...enacted.items];
+  const ml = people.filter((p) => p.role === 'measurement_lead');
+
+  const procedure_stages: ProcedureStage[] = STAGES.map(([name, group], i) => ({ ...row(`st${String(i + 1).padStart(2, '0')}`), order: i + 1, name, group }));
+
+  const measurement_gates: MeasurementGate[] = [];
+  const milestones: Milestone[] = [];
+  const coordination_requests: CoordinationRequest[] = [];
+  const decisions_needed: DecisionNeeded[] = [];
+  const tasks: Task[] = [];
+  const PARTIES = ['אגף התקציבים', 'רשות התחרות', 'משרד הכלכלה', 'הרשות להגנת הפרטיות', 'מנהל התכנון', 'רשות המסים', 'משרד הבריאות'];
+
+  allItems.forEach((it, i) => {
+    const stage = Number(it.stage_id.slice(2));
+    const enactedItem = !!it.commencement_date;
+    measurement_gates.push({
+      ...row(`g1_${it.id}`), item_id: it.id, gate: 1,
+      state: enactedItem || stage > 4 ? 'approved' : stage >= 3 ? pick(['approved', 'submitted', 'returned', 'not_started']) : pick(['not_started', 'submitted']),
+      goal: stage > 1 ? `לשפר את ${it.title.split(' ').slice(-2).join(' ')}` : undefined,
+      proposed_indicator: stage > 1 ? 'מדד תוצאה מרכזי' : undefined, tool_or_goal: 'goal',
+      data_source: stage > 1 ? 'נתוני המשרד המוביל' : undefined, measurement_owner_id: ml[i % ml.length].id,
+      reason: undefined,
+    });
+    measurement_gates.push({
+      ...row(`g2_${it.id}`), item_id: it.id, gate: 2,
+      state: enactedItem || stage > 9 ? 'approved' : stage >= 7 ? pick(['submitted', 'not_started', 'approved']) : 'not_started',
+    });
+    if (measurement_gates.at(-2)!.state === 'returned') measurement_gates.at(-2)!.reason = 'מקור הנתונים אינו מאפשר ערך בסיס';
+    if (enactedItem) return;
+    const base = `2027-0${1 + (i % 3)}-15`;
+    milestones.push(
+      { ...row(`ms1_${it.id}`), item_id: it.id, label: 'הפצת תזכיר', planned_original: '2026-11-20', planned_current: i % 4 === 0 ? '2026-12-04' : '2026-11-20', actual: stage > 3 ? '2026-11-21' : undefined },
+      { ...row(`ms2_${it.id}`), item_id: it.id, label: 'ועד"ש', planned_original: '2026-12-15', planned_current: i % 5 === 1 ? '2026-12-29' : '2026-12-15', actual: stage > 4 ? '2026-12-10' : undefined },
+      { ...row(`ms3_${it.id}`), item_id: it.id, label: 'הנחה על שולחן הכנסת', planned_original: base, planned_current: base },
+    );
+    for (let k = 0; k < 2 + (i % 3); k++) {
+      const st = pick<CoordinationRequest['status']>(['pending', 'agreed', 'agreed', 'objects', 'no_response']);
+      coordination_requests.push({ ...row(`cr${i}_${k}`), item_id: it.id, party: PARTIES[(i + k) % PARTIES.length], role: k === 0 ? 'approver' : pick(['consulted', 'informed', 'approver']), status: st, position: st === 'objects' ? 'מתנגדים לנוסח סעיף ההגדרות' : undefined });
+    }
+    if (it.coordination_status === 'dispute')
+      decisions_needed.push({ ...row(`dn_${it.id}`), item_id: it.id, issue: 'היקף תחולת ההסדר על גופים קיימים', involved: [PARTIES[i % 7], 'ייעוץ וחקיקה'], due: i % 2 ? '2026-12-05' : '2026-12-20' });
+    tasks.push(
+      { ...row(`tk1_${it.id}`), item_id: it.id, title: 'אוצר יעדכנו על שם כותרת הפרק', owner_id: it.lead_referent_id ?? 'p01', due: i % 4 === 0 ? '2026-12-08' : '2026-12-18', status: 'open' },
+      { ...row(`tk2_${it.id}`), item_id: it.id, title: 'השלמת דברי הסבר', owner_id: it.lead_referent_id ?? 'p01', due: '2026-12-22', status: i % 7 === 0 ? 'blocked' : 'open' },
+    );
+  });
+
+  // indicators for a handful of active items (gate 2 drafts), including one missing baseline
+  const activeInds: Indicator[] = enacted.indicators.slice(0, 2).map((x, k) => ({
+    ...x, ...row(`ia${k}`), item_id: k ? 'it05' : 'it01', name: k ? 'מספר מפעילי תחבורה ציבורית' : 'מחיר סל מוצרי חלב',
+    baseline: k ? { missing: 'unknown' as const } : 100, limitations: k ? '' : x.limitations,
+  }));
+
+  return {
+    cycles: [
+      { ...row('cy2025'), name: 'חוק ההסדרים 2025', budget_years: [2025], target_dates: [], closed: true },
+      { ...row('cy2027'), name: 'חוק ההסדרים 2027–2028', budget_years: [2027, 2028], target_dates: [{ label: 'הנחה על שולחן הכנסת', date: '2027-02-15' }, { label: 'אישור תקציב (145 ימים)', date: addMonths('2027-01-01', 5) }], closed: false },
+    ],
+    people,
+    decisions: [...decisions, ...enacted.decisions],
+    legislative_items: allItems,
+    procedure_stages,
+    milestones,
+    coordination_requests,
+    decisions_needed,
+    tasks,
+    measurement_gates,
+    indicators: [...enacted.indicators, ...activeInds],
+    indicator_targets: [],
+    observations: enacted.observations,
+    ex_post_reviews: [],
+  };
+}
