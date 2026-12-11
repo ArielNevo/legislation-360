@@ -7,7 +7,7 @@ import { DEMO_TODAY } from '../config/settings';
 import { defaultScenarios } from '../core/measurement';
 
 export { DEMO_TODAY };
-export const SEED_VERSION = 3;
+export const SEED_VERSION = 4; // v4: ia4 without invented thresholds/baseline date
 const TS = '2026-11-01T08:00:00.000Z';
 const row = (id: string, created = TS): Row => ({ id, version: 1, created_at: created, updated_at: created });
 

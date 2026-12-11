@@ -2,7 +2,6 @@ import { lazy, Suspense, useEffect, useMemo, useState, type ComponentType } from
 import { gateEnabled, signOut } from '../auth/accessCode';
 import { ROLE_LABELS } from '../core/permissions';
 import { findExceptions } from '../core/rules';
-import { GLOBAL_VIEW_ROLES } from '../config/settings';
 import { pendingSuggestions } from '../core/ai';
 import type { Role } from '../core/types';
 import { Icon, Logo, fmtDate, type AnyIcon } from './kit';
@@ -85,12 +84,12 @@ export function App() {
   const roles = [...new Set(people.map((p) => p.role))] as Role[];
   const hits = useMemo(() => findExceptions(t, today), [t, today]);
   const mine = hits.filter((h) => h.owner_id === me.id).length;
-  // Badge is per user: global roles see all critical units, others only the units that are theirs.
+  // Brief 4.3: the badge counts only the current user's critical exceptions (owned by them, or on units they lead or draft).
   const isMineUnit = (id: string) => { const i = t.legislative_items.find((x) => x.id === id); return !!i && (i.lead_referent_id === me.id || i.drafter_id === me.id); };
-  const critical = new Set(hits.filter((h) => h.severity === 'critical' && (GLOBAL_VIEW_ROLES.includes(me.role) || h.owner_id === me.id || isMineUnit(h.item_id))).map((h) => h.item_id)).size;
+  const critical = hits.filter((h) => h.severity === 'critical' && (h.owner_id === me.id || isMineUnit(h.item_id))).length;
   const pending = pendingSuggestions(t).length;
   const counts: Record<string, number> = { dashboard: critical, mine, ai: pending };
-  const COUNT_LABEL: Record<string, string> = { dashboard: GLOBAL_VIEW_ROLES.includes(me.role) ? 'פריטים במצב קריטי' : 'פריטים קריטיים באחריותך', mine: 'חריגים באחריותך', ai: 'הצעות ממתינות לאישור' };
+  const COUNT_LABEL: Record<string, string> = { dashboard: 'חריגים קריטיים באחריותך', mine: 'חריגים באחריותך', ai: 'הצעות ממתינות לאישור' };
 
   const [base, ...rest] = route.split('/');
   const isItem = base === 'item';

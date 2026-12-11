@@ -18,7 +18,7 @@
    "title": "יצירת רשומה דילגה על כללי הרשאה (שער מאושר, פריט/משימה של אחר)",
    "files": "src/core/permissions.ts, src/core/repository.ts",
    "status": "fixed",
-   "resolution": "canCreate + בדיקה שדה-שדה; שער נולד 'טרם התחיל' ואחד לכל פריט ומספר שער (סבב אימות 1 מצא שארית — תוקנה)"
+   "resolution": "canCreate + בדיקה שדה-שדה; שער נולד 'טרם התחיל' ואחד לכל פריט ומספר שער (סבב אימות 1 מצא שארית — תוקנה) · סבב אימות 2 מצא שארית — תוקנה (בדיקות \"verification round 2 remainders\", \"M4 card move\")"
   },
   {
    "id": "H3",
@@ -63,7 +63,7 @@
    "title": "תקרת 10 מדדים / 5 ליבה רק בממשק",
    "files": "src/core/validation.ts, src/config/measurement.ts",
    "status": "fixed",
-   "resolution": "תקרה אחת לחוק/נושא (פריט + כרטיסים משויכים), גם בהעברת item_id; מדד בלי שיוך נדחה"
+   "resolution": "תקרה אחת לחוק/נושא (פריט + כרטיסים משויכים), גם בהעברת item_id; מדד בלי שיוך נדחה · סבב אימות 2 מצא שארית — תוקנה (בדיקות \"verification round 2 remainders\", \"M4 card move\")"
   },
   {
    "id": "M5",
@@ -81,7 +81,7 @@
    "title": "תג אדום בניווט הוא ספירה גלובלית לכל משתמש",
    "files": "src/ui/App.tsx, src/config/settings.ts",
    "status": "fixed",
-   "resolution": "תג לפי משתמש עם תווית נגישה מפורשת"
+   "resolution": "התג סופר רק חריגים קריטיים של המשתמש הנוכחי (בבעלותו או ביחידות שהוא מוביל/מבנה), עם aria-label ו-title (בריף 4.3)"
   },
   {
    "id": "M7",
@@ -216,7 +216,7 @@
    "title": "הלקוח בוחר via ומצמיד origin ביצירה",
    "files": "src/core/server.ts, src/core/repository.ts",
    "status": "fixed",
-   "resolution": "via מוגבל לפי תפקיד; origin ביצירה רק ב-import/ai_suggestion; בדיקה 'N3'"
+   "resolution": "via מוגבל לפי תפקיד; origin ביצירה רק ב-import/ai_suggestion; בדיקה 'N3' · סבב אימות 2 מצא שארית — תוקנה (בדיקות \"verification round 2 remainders\", \"M4 card move\")"
   },
   {
    "id": "N4",
@@ -225,7 +225,7 @@
    "title": "ביטול דורס שינוי מאוחר של משתמש אחר",
    "files": "src/core/repository.ts",
    "status": "fixed",
-   "resolution": "ConflictError אם השדה השתנה מאז; בדיקה 'N4'"
+   "resolution": "ConflictError אם השדה השתנה מאז; בדיקה 'N4' · סבב אימות 2 מצא שארית — תוקנה (בדיקות \"verification round 2 remainders\", \"M4 card move\")"
   },
   {
    "id": "N5",

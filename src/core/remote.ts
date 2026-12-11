@@ -46,10 +46,10 @@ export class RemoteRepository implements Repository {
 
   private constructor(private transport: Transport, private opts: RemoteOptions) {}
 
-  /** Connect and load the first snapshot. Rejects when the user is not recognised. */
   /** Business date as the server sees it (falls back to the build-time option). */
   get today() { return this.opts.today; }
 
+  /** Connect and load the first snapshot. Rejects when the user is not recognised. */
   static async connect(transport: Transport, opts: RemoteOptions): Promise<RemoteRepository> {
     const r = new RemoteRepository(transport, opts);
     await r.refresh();

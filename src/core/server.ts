@@ -28,7 +28,7 @@ export interface Store {
 
 /** The client may only claim the import path with an import role; 'undo' and 'sync' are server-assigned (N3). */
 const viaFor = (v: unknown, me: Person): AuditEntry['via'] =>
-  v === 'ai_suggestion' ? 'ai_suggestion' : v === 'import' && (me.role === 'arrangements_lead' || me.role === 'admin') ? 'import' : 'direct';
+  v === 'ai_suggestion' && ['arrangements_lead', 'measurement_lead', 'admin'].includes(me.role) ? 'ai_suggestion' : v === 'import' && (me.role === 'arrangements_lead' || me.role === 'admin') ? 'import' : 'direct';
 const isTable = (t: unknown): t is TableName => typeof t === 'string' && (TABLE_NAMES as string[]).includes(t);
 const bad = (message: string): OpResult => ({ ok: false, error: { type: 'bad_request', message } });
 

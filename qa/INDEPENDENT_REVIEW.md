@@ -191,3 +191,24 @@ Recommendation at 3854e85: demo **conditional Go**, pilot **No-Go**, production 
 ### Developer response (after round 1)
 Fixed N1–N4, H2 remainder (gate born `not_started`, one per item and gate number), M4 remainder (one cap per law/topic across item and attached cards; unassigned indicators rejected), M3 remainder (unset thresholds stay empty everywhere; seed `ia4` cleaned; scenario caption marks the year-1 anchor as "הנחה; יש לאמת"), M5/M6 remainder (single "blocked" definition; badge labelled), H3 id prefix, L5 (Hebrew gate/date messages), L9 (Code.js comment, docs). Not fixed: N5 (latent: no delete action in the UI), N6, L3, the pace line (L8), IAP JWT verification and the rest of the production scope.
 Evidence: `npm test` 55/55; `npm run build`, `build:server`, `build:gas` pass; sweep 72 pages 0 problems / 0 axe; flows 17/17; HTTP smoke (403 for an unauthorised stale write, server date in the snapshot, system-field patch rejected, CSP, no PII in logs).
+
+## Addendum B — verification round 2 (independent agent, a4e44b3)
+
+| Item | Verdict |
+|---|---|
+| N1, N2, M3, M5/M6, H3 | Fixed |
+| N3 | Partial: `origin` still accepted with `via: 'ai_suggestion'`, which any client could claim |
+| N4 | Partial: undo of a *create* deleted a row someone else had edited since; undo of a soft delete is a no-op (N5, latent) |
+| H2 | Partial: an *update* could move a gate to another item or change its number (duplicates); `gate: 7` accepted |
+| M4 | Partial: moving a card to a full item; made-up card ids; non-existent `item_id`; `gateReadiness` counted only `item_id` |
+
+Regressions: none (import, wizard, indicator editor, AI approval and its undo, own-create undo all still work). Advice: bump `SEED_VERSION`.
+Recommendation at a4e44b3: demo **Go**; Apps Script pilot **conditional Go for internal trusted users** once N3/N4/H2/M4 close; production **No-Go**.
+
+### Developer response (after round 2)
+- N3: `origin` on create only with `via: 'import'`; the server grants `ai_suggestion` only to the roles that approve suggestions.
+- N4: undo refuses to delete a created row that someone else changed since.
+- H2: a gate's item and number are immutable, and the number must be 1 or 2.
+- M4: the item and card of an indicator must exist; attaching a card cannot push an item over the cap; `gateReadiness` counts the same group as the cap.
+- `SEED_VERSION` 4; badge per brief 4.3 (current user's critical exceptions); "decide today" up to 10 rows (brief 5.2).
+- Evidence: `npm test` 60/60; builds pass; sweep 72/0/0 axe; flows 17/17. These last fixes are covered by unit tests but were **not re-verified by a third independent round**. Still open: N5 (latent), N6, L3, the L8 pace line, IAP JWT verification, and a real Apps Script / Cloud Run deployment.

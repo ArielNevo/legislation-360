@@ -5,6 +5,11 @@ import { canApproveGate } from './permissions';
 import { INDICATOR_LIMITS } from '../config/measurement';
 import { statusDef } from '../config/statuses';
 
+/** The law/topic an indicator counts toward: its item, else the item of its card, else the standalone card. */
+export function indicatorGroup(t: Pick<Tables, 'measurement_cards'>, i: Pick<Indicator, 'item_id' | 'card_id'>): string | undefined {
+  return i.item_id ?? (i.card_id ? t.measurement_cards.find((c) => c.id === i.card_id)?.item_id ?? `card:${i.card_id}` : undefined);
+}
+
 export class ValidationError extends Error {
   constructor(public problems: string[]) {
     super(problems.join(' · '));
@@ -24,7 +29,7 @@ export const GATE_TRANSITIONS: Record<GateState, GateState[]> = {
 };
 
 /** What a gate needs before it can be submitted. Pure, so the UI can show the same checklist. */
-export function gateReadiness(gate: MeasurementGate, t: Pick<Tables, 'indicators'>): string[] {
+export function gateReadiness(gate: MeasurementGate, t: Pick<Tables, 'indicators' | 'measurement_cards'>): string[] {
   const missing: string[] = [];
   if (gate.gate === 1) {
     if (!gate.goal?.trim()) missing.push('מטרת השינוי');
@@ -34,7 +39,7 @@ export function gateReadiness(gate: MeasurementGate, t: Pick<Tables, 'indicators
     if (!gate.measurement_owner_id) missing.push('אחראי מדידה');
     return missing;
   }
-  const inds = t.indicators.filter((i) => i.item_id === gate.item_id && !i.deleted_at);
+  const inds = t.indicators.filter((i) => !i.deleted_at && indicatorGroup(t, i) === gate.item_id); // same group as the cap
   if (!inds.some((i) => TOOL_TYPES.includes(i.type))) missing.push('לפחות מדד כלי אחד (תשומה, תהליך או תפוקה)');
   if (!inds.some((i) => GOAL_TYPES.includes(i.type))) missing.push('לפחות מדד יעד אחד (תוצאה או השפעה)');
   if (inds.length > 10) missing.push('לכל היותר 10 מדדים (5 ליבה + 5 משלימים)');
@@ -96,9 +101,10 @@ export function validateWrite(
       errs.push(...indicatorProblems(ind));
       // M4: the 10/5 cap is enforced here, not only in the UI.
       // One cap per law/topic: an item's own indicators and those of cards attached to it count together.
-      const group = (i: Pick<Indicator, 'item_id' | 'card_id'>) =>
-        i.item_id ?? (i.card_id ? t.measurement_cards.find((c) => c.id === i.card_id)?.item_id ?? `card:${i.card_id}` : undefined);
+      const group = (i: Pick<Indicator, 'item_id' | 'card_id'>) => indicatorGroup(t, i);
       const g = group(ind);
+      if (ind.item_id && !t.legislative_items.some((x) => x.id === ind.item_id && !x.deleted_at)) errs.push('הפריט של המדד לא קיים');
+      if (ind.card_id && !t.measurement_cards.some((c) => c.id === ind.card_id && !c.deleted_at)) errs.push('כרטיס המדידה של המדד לא קיים');
       if (!g) errs.push('מדד חייב להיות משויך לפריט או לכרטיס מדידה');
       else if (!ind.deleted_at) {
         const prev = before as unknown as Indicator | undefined;
@@ -112,6 +118,9 @@ export function validateWrite(
     case 'measurement_gates': { // V7 lifecycle
       const from = (before?.state ?? 'not_started') as GateState;
       const to = after.state as GateState;
+      if (after.gate !== 1 && after.gate !== 2) errs.push('מספר שער חייב להיות 1 או 2');
+      // A gate never moves to another item or changes number; otherwise duplicates appear (H2).
+      if (before && (before.item_id !== after.item_id || before.gate !== after.gate)) errs.push('אי אפשר להעביר שער לפריט אחר או לשנות את מספרו');
       if (!before) {
         // H2: a gate is born "not started" and there is one gate per (item, gate number); it then moves only through the lifecycle.
         if (to !== 'not_started') errs.push('שער חדש נפתח במצב "טרם התחיל"');
@@ -127,6 +136,15 @@ export function validateWrite(
           const missing = gateReadiness(after as unknown as MeasurementGate, t);
           if (missing.length) errs.push(`חסר להגשה: ${missing.slice(0, 4).join(', ')}${missing.length > 4 ? ` ועוד ${missing.length - 4}` : ''}`);
         }
+      }
+      break;
+    }
+    case 'measurement_cards': { // M4: attaching a card to an item must not push that item over the cap
+      if (before && before.item_id !== after.item_id && after.item_id && !after.deleted_at) {
+        const mine = t.indicators.filter((i) => !i.deleted_at && i.card_id === after.id && !i.item_id);
+        const target = t.indicators.filter((i) => !i.deleted_at && indicatorGroup(t, i) === after.item_id && !mine.includes(i));
+        if (target.length + mine.length > INDICATOR_LIMITS.total) errs.push(`שיוך הכרטיס יעבור את התקרה של ${INDICATOR_LIMITS.total} מדדים לחוק`);
+        if (target.filter((i) => i.core).length + mine.filter((i) => i.core).length > INDICATOR_LIMITS.core) errs.push(`שיוך הכרטיס יעבור את התקרה של ${INDICATOR_LIMITS.core} מדדי ליבה`);
       }
       break;
     }

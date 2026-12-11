@@ -335,3 +335,49 @@ describe('verifier findings N1–N4, H2 gates, M4 groups, M3 seed', () => {
     expect(ia4.baseline_date).toBeUndefined();
   });
 });
+
+describe('verification round 2 remainders', () => {
+  it('N3: origin is refused with via ai_suggestion', () => {
+    const { repo, person } = setup();
+    const lead = person('arrangements_lead');
+    expect(() => repo.create('tasks', { item_id: 'it01', title: 'x', owner_id: lead.id, due: '2027-01-01', status: 'open', origin: { title: { original: 'F', source: 'x' } } } as never, lead, 'ai_suggestion')).toThrow(PermissionError);
+  });
+  it('N4: undoing a create that someone else edited since is refused', () => {
+    const { repo, person } = setup();
+    const lead = person('arrangements_lead'), admin = person('admin');
+    const k = repo.create('tasks', { item_id: 'it01', title: 'x', owner_id: lead.id, due: '2027-01-01', status: 'open' } as never, lead);
+    const ids = repo.lastAuditIds();
+    repo.update('tasks', k.id, { title: 'y' }, k.version, admin);
+    expect(() => repo.undo(ids, lead)).toThrow(ConflictError);
+    expect(repo.get('tasks', k.id)?.title).toBe('y');
+  });
+  it('H2: a gate cannot move to another item or change number', () => {
+    const { t, repo, person } = setup();
+    const admin = person('admin');
+    const g = t.measurement_gates.find((x) => x.gate === 1 && !x.deleted_at)!;
+    expect(() => repo.update('measurement_gates', g.id, { gate: 2 } as never, g.version, admin)).toThrow(ValidationError);
+    expect(() => repo.update('measurement_gates', g.id, { item_id: 'it02' } as never, g.version, admin)).toThrow(ValidationError);
+  });
+  it('M4: indicators on a non-existent card or item are rejected', () => {
+    const { t, repo, person } = setup();
+    const admin = person('admin');
+    const { id: _i, version: _v, created_at: _c, updated_at: _u, item_id: _it, ...base } = t.indicators.find((i) => i.card_id === 'mc1')!;
+    expect(() => repo.create('indicators', { ...base, card_id: 'mc_bogus01' } as never, admin)).toThrow(ValidationError);
+    expect(() => repo.create('indicators', { ...base, card_id: undefined, item_id: 'it_nope01' } as never, admin)).toThrow(ValidationError);
+  });
+});
+
+describe('M4 card move', () => {
+  it('attaching a card cannot push an item over the cap', () => {
+    const { t, repo, person } = setup();
+    const admin = person('admin');
+    const { id: _ci, version: _cv, created_at: _cc, updated_at: _cu, item_id: _cit, ...card } = t.measurement_cards[0];
+    const c = repo.create('measurement_cards', { ...card, item_id: undefined } as never, admin);
+    const { id: _i, version: _v, created_at: _c, updated_at: _u, item_id: _it, card_id: _cd, ...base } = t.indicators.find((i) => i.card_id === 'mc1')!;
+    repo.create('indicators', { ...base, card_id: c.id, code: 'Z-0', core: false } as never, admin);
+    const grp = () => t.indicators.filter((i) => !i.deleted_at && (i.item_id === 'it01' || i.card_id === 'mc1')).length;
+    for (let n = 1; grp() < 10; n++) repo.create('indicators', { ...base, item_id: 'it01', code: `Z-${n}`, core: false } as never, admin);
+    const cur = repo.get('measurement_cards', c.id)!;
+    expect(() => repo.update('measurement_cards', c.id, { item_id: 'it01' } as never, cur.version, admin)).toThrow(ValidationError);
+  });
+});

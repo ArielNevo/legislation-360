@@ -48,7 +48,7 @@ export const THRESHOLDS = {
   /** telemetry ring buffer size */
   telemetryMax: 5000,
   /** rows in the dashboard's "decide today" list: critical first, then warnings, oldest first */
-  decideTodayMax: 8,
+  decideTodayMax: 10,
   /** "this week" horizon (days) for grouping tasks in My Work */
   weekDays: 7,
 };
@@ -64,6 +64,3 @@ export const MEASUREMENT_SCHEDULE = {
 
 /** AI is off-line in the demo: a deterministic rule engine produces suggestions; a human approves each. */
 export const AI_DEFAULT_ENABLED = true;
-
-/** Roles whose dashboard badge counts every critical unit. Other roles see only units they lead, draft or own an exception in. */
-export const GLOBAL_VIEW_ROLES: readonly string[] = ['arrangements_lead', 'drafting_lead', 'management', 'admin', 'measurement_lead'];

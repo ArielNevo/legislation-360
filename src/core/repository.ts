@@ -134,7 +134,7 @@ export class MemoryRepository implements Repository {
     const wanted = (data as { id?: unknown }).id;
     const id = typeof wanted === 'string' && ID_RE.test(wanted) && !(this.data[table] as Row[]).some((r) => r.id === wanted) ? wanted : newId(table.replace(/_/g, '').slice(0, 3)); // 'ai_suggestions' → 'ais_…' (matches ID_RE)
     // Provenance on a new row is accepted only from the import and suggestion paths (N3).
-    if ((data as { origin?: unknown }).origin !== undefined && via !== 'import' && via !== 'ai_suggestion') throw new PermissionError(actor.role, table, 'origin');
+    if ((data as { origin?: unknown }).origin !== undefined && via !== 'import') throw new PermissionError(actor.role, table, 'origin');
     const row = { ...data, id, version: 1, created_at: at, updated_at: at } as unknown as RowOf<T>;
     const r = row as unknown as Record<string, unknown>;
     this.check(table, actor, undefined, r, Object.keys(r).filter((f) => !SYSTEM_FIELDS.has(f) && r[f] !== undefined), {});
@@ -161,6 +161,13 @@ export class MemoryRepository implements Repository {
       byRow.set(key, g);
     }
     // Undo must not silently overwrite a later change by someone else (N4): every field must still hold the value this action wrote.
+    // A row this action created, then someone else changed, is not deleted by undo either.
+    const mine = new Set(auditIds);
+    const first = entries.length ? entries[entries.length - 1].at : '';
+    for (const g of byRow.values()) if (this.log.some((e) => !mine.has(e.id) && e.table === g.table && e.row_id === g.id && e.at >= first && entries.some((x) => x.field === '*' && x.table === g.table && x.row_id === g.id))) {
+      const row = this.get(g.table, g.id);
+      throw new ConflictError(row?.version ?? 0, row?.version ?? 0);
+    }
     const latest = new Map<string, unknown>();
     for (const e of [...entries].reverse()) if (e.field !== '*') latest.set(`${e.table}:${e.row_id}:${e.field}`, e.new_value);
     for (const g of byRow.values()) {
