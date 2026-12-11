@@ -6,6 +6,11 @@ import { DEMO_TODAY } from '../config/settings';
 import { loadDb, resetDb, saveDb } from '../core/persist';
 import { readJSON, writeJSON } from '../core/storage';
 import { track, type TelemetryEvent } from '../core/telemetry';
+import { RemoteRepository, gasTransport, httpTransport } from '../core/remote';
+
+/** Which runtime this build talks to: memory (demo, default) · gas (pilot) · http (production). */
+export type Runtime = 'memory' | 'gas' | 'http';
+export const RUNTIME: Runtime = (['gas', 'http'] as const).find((r) => r === import.meta.env.VITE_RUNTIME) ?? 'memory';
 
 export interface Toast { id: number; text: string; err?: boolean; undo?: string[] }
 
@@ -20,28 +25,49 @@ interface Ctx {
   restored: boolean;
   reset: () => void;
   log: (screen: string, event: TelemetryEvent, detail?: string) => void;
+  /** In the demo anyone can switch role; in pilot/production the server decides who you are. */
+  runtime: Runtime;
 }
 const C = createContext<Ctx | null>(null);
 
-// Local-first: the demo database lives in this browser under "l360.db" (see src/core/persist.ts).
-const initial = loadDb(buildSeed, SEED_VERSION);
+// Demo: local-first, the database lives in this browser under "l360.db" (see src/core/persist.ts).
+// Pilot/production: a RemoteRepository mirrors the server, which enforces permissions (src/core/server.ts).
+let repo: Repository;
+let restored = false;
+let serverMe: Person | undefined;
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
-const repo = new MemoryRepository(initial.data, {
-  today: DEMO_TODAY,
-  onChange: (data: Tables, audit) => {
-    clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => saveDb(data, audit, SEED_VERSION), 150);
-  },
-}, initial.audit);
+let remoteError: ((m: string) => void) | undefined;
+
+export async function initRuntime(): Promise<void> {
+  if (RUNTIME === 'memory') {
+    const initial = loadDb(buildSeed, SEED_VERSION);
+    restored = initial.restored;
+    repo = new MemoryRepository(initial.data, {
+      today: DEMO_TODAY,
+      onChange: (data: Tables, audit) => {
+        clearTimeout(saveTimer);
+        saveTimer = setTimeout(() => saveDb(data, audit, SEED_VERSION), 150);
+      },
+    }, initial.audit);
+  } else {
+    const r = await RemoteRepository.connect(RUNTIME === 'gas' ? gasTransport() : httpTransport(), {
+      today: import.meta.env.VITE_APP_TODAY ?? DEMO_TODAY,
+      onError: (m) => remoteError?.(m),
+    });
+    serverMe = r.me;
+    repo = r;
+  }
+  repo.subscribe(() => { tick++; });
+}
 
 let tick = 0;
-repo.subscribe(() => { tick++; });
 
 const ME_KEY = 'l360.me';
 let toastSeq = 1;
 
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [me, setMeState] = useState<Person>(() => {
+    if (serverMe) return serverMe;
     const id = readJSON<string | null>(ME_KEY, null);
     const ppl = repo.list('people');
     return ppl.find((p) => p.id === id && p.role !== 'ministry_viewer') ?? ppl.find((p) => p.role === 'arrangements_lead')!;
@@ -53,10 +79,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setToasts((t) => [...t.slice(-2), { id, text, ...opts }]);
     setTimeout(() => dismiss(id), opts.undo ? 8000 : 5000);
   }, [dismiss]);
-  const setMe = useCallback((p: Person) => { setMeState(p); writeJSON(ME_KEY, p.id); track(p.role, 'shell', 'role_switch', p.role); }, []);
+  remoteError = (m) => notify(m, { err: true });
+  const setMe = useCallback((p: Person) => {
+    if (RUNTIME !== 'memory') return; setMeState(p); writeJSON(ME_KEY, p.id); track(p.role, 'shell', 'role_switch', p.role); }, []);
   const log = useCallback((screen: string, event: TelemetryEvent, detail?: string) => track(me.role, screen, event, detail), [me.role]);
-  const reset = useCallback(() => { resetDb(); location.reload(); }, []);
-  const value = useMemo(() => ({ repo, me, setMe, today: DEMO_TODAY, toasts, notify, dismiss, restored: initial.restored, reset, log }),
+  const reset = useCallback(() => { if (RUNTIME === 'memory') { resetDb(); location.reload(); } }, []);
+  const value = useMemo(() => ({ repo, me, setMe, today: DEMO_TODAY, toasts, notify, dismiss, restored, reset, log, runtime: RUNTIME }),
     [me, setMe, toasts, notify, dismiss, reset, log]);
   return <C.Provider value={value}>{children}</C.Provider>;
 }

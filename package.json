@@ -8,7 +8,11 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "hash-code": "node scripts/hash-code.mjs"
+    "hash-code": "node scripts/hash-code.mjs",
+    "typecheck": "tsc --noEmit -p . && tsc --noEmit -p server",
+    "build:server": "rolldown server/http/main.ts --platform node --format esm --file server/dist/main.mjs",
+    "build:gas": "node scripts/build-gas.mjs",
+    "start:server": "node server/dist/main.mjs"
   },
   "dependencies": {
     "react": "^19.3.1",
@@ -16,6 +20,7 @@
   },
   "devDependencies": {
     "@testing-library/react": "^16.3.3",
+    "@types/node": "^22.20.8",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",

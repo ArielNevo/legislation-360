@@ -1,0 +1,6 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": { "types": ["node"], "lib": ["ES2022"], "jsx": "react-jsx" },
+  "include": ["http/main.ts", "../src/core", "../src/seed", "../src/config"],
+  "exclude": ["http/pg-store.ts"]
+}

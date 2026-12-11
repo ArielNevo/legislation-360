@@ -13,3 +13,6 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+      - run: npx tsc --noEmit -p server
+      - run: npm run build:server
+      - run: npm run build:gas

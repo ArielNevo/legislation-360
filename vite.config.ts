@@ -6,5 +6,7 @@ import react from '@vitejs/plugin-react';
 export default defineConfig({
   base: process.env.BASE_PATH ?? '/',
   plugins: [react()],
+  // Apps Script (pilot) serves one HTML file: no lazy chunks there.
+  build: process.env.VITE_RUNTIME === 'gas' ? { rolldownOptions: { output: { codeSplitting: false } } } : undefined,
   test: { globals: true, environment: 'jsdom' },
 });

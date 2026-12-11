@@ -75,7 +75,7 @@ function useRoute() {
 }
 
 export function App() {
-  const { me, setMe, today, toasts, dismiss, repo, notify, log } = useStore();
+  const { me, setMe, today, toasts, dismiss, repo, notify, log, runtime } = useStore();
   const t = useTables();
   const raw = useRoute();
   const route = raw || LANDING[me.role];
@@ -104,6 +104,7 @@ export function App() {
         <span className="env">סביבת הדגמה · נתוני דמה</span>
         <span className="today-chip">היום בהדגמה: <span className="num">{fmtDate(today)}</span></span>
         <span className="spacer" />
+        {runtime === 'memory' ? (
         <label className="who">
           <span className="sr-only">צפייה בתור</span>
           <select value={me.id} onChange={(e) => { const p = people.find((x) => x.id === e.target.value)!; setMe(p); location.hash = `#/${LANDING[p.role]}`; }}>
@@ -112,6 +113,7 @@ export function App() {
             </optgroup>)}
           </select>
         </label>
+        ) : <span className="who-static">{me.name} · {ROLE_LABELS[me.role]}</span>}
         {gateEnabled() && <button className="ghost sm" onClick={() => { signOut(); location.reload(); }}>יציאה</button>}
       </header>
       {menu && <div className="scrim" style={{ zIndex: 54 }} onClick={() => setMenu(false)} />}

@@ -8,3 +8,9 @@ data/real/
 !seed/**/*.xlsx
 *.real.*
 *.tsbuildinfo
+# Runtime build outputs and local server data
+server/dist/
+gas/dist/
+gas/.web/
+gas/.clasp.json
+data/
