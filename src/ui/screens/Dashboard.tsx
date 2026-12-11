@@ -72,7 +72,7 @@ export function Dashboard() {
             <div className="eyebrow">ברוכים הבאים</div>
             <h1 id="hero-h">כל חוק ההסדרים, במקום אחד — ומה הוא השיג בפועל</h1>
             <p className="lede">Legislation 360 עוקבת אחרי כל פרק מההחלטה ועד הכנסת, מסמנת מה תקוע ואצל מי, ומוודאת שלכל חוק יש כרטיס מדידה לפני שהוא יוצא לדרך.
-              צפו בסרטון של שלוש דקות, או התחילו מהמספרים למטה.</p>
+              צפו בסרטון של שתי דקות וחצי, או התחילו מהמספרים למטה.</p>
             <div className="row">
               <a className="btn" href="#/guide"><Icon name="book" />למדריך המלא</a>
               <button className="ghost" onClick={() => { setHideHero(true); writeJSON(HERO_KEY, true); }}>הסתרת הפתיח</button>

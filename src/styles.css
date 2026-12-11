@@ -324,3 +324,5 @@ details.data-table summary { cursor: pointer; font-size: 14px; color: var(--sign
 .matrix td { white-space: normal; }
 .matrix .badge { white-space: normal; text-align: start; line-height: 1.35; }
 .who-static { font-size: 14px; color: var(--ink-2, #3a3d44); padding: 8px 14px; border: 1px solid var(--line, #e3ded2); border-radius: 999px; background: #fff; }
+.link-btn { background: none; border: 0; padding: 0; font: inherit; color: var(--signal); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.link-btn .num { font-family: 'IBM Plex Mono', monospace; font-size: 13px; }

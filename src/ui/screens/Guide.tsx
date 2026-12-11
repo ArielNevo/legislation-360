@@ -14,12 +14,16 @@ export function TutorialVideo({ onPlay }: { onPlay?: () => void }) {
     if (!v) return;
     const tr = v.textTracks?.[0];
     if (tr) tr.mode = 'showing';
+    // Chapter links in the transcript seek this player.
+    const seek = (e: Event) => { v.currentTime = (e as CustomEvent<number>).detail; v.focus(); void v.play().catch(() => undefined); };
+    window.addEventListener('l360:seek', seek);
+    return () => window.removeEventListener('l360:seek', seek);
   }, []);
   if (missing) return <div className="video" style={{ display: 'grid', placeItems: 'center', color: '#fff', padding: 20, textAlign: 'center' }}>הסרטון לא נטען. אפשר לקרוא את התמלול המלא בעמוד "סרטון ומדריך".</div>;
   return (
     <div className="video-wrap">
       <video ref={ref} className="video" controls preload="metadata" poster={SRC.poster} playsInline onPlay={onPlay} onError={() => setMissing(true)}
-        aria-label="סרטון הדרכה: היכרות עם Legislation 360 (כשלוש דקות, עם כתוביות בעברית)">
+        aria-label="סרטון הדרכה: היכרות עם Legislation 360 (כשתי דקות וחצי, עם כתוביות בעברית)">
         <source src={SRC.webm} type="video/webm" />
         <source src={SRC.mp4} type="video/mp4" onError={() => setMissing(true)} />
         <track kind="captions" srcLang="he" label="עברית" src={SRC.vtt} default />
@@ -28,25 +32,34 @@ export function TutorialVideo({ onPlay }: { onPlay?: () => void }) {
   );
 }
 
-const CHAPTERS: [string, string][] = [
-  ['לוח הבקרה', 'שלושה מספרים פותחים את היום: כמה ימים נשארו עד ההנחה על שולחן הכנסת, כמה פריטים חסומים בחסימה קריטית, וכמה מהפריטים אושררו היום. מתחתם — "דורש החלטה היום": מה חוסם, מה הפעולה ומי האחראי.'],
-  ['העבודה שלי', 'כל אחד רואה רק את מה שעליו: חריגים, משימות ואשרור יומי. כל פעולה אפשר לבטל מיד בהודעה שמופיעה בתחתית המסך.'],
-  ['כל הפריטים ודף הפריט', 'הטבלה לקריאה בלבד, עם מיון, סינון ובחירת עמודות. עריכה נעשית בדף הפריט או בעריכה מהירה, כדי שלא יקרו שינויים בטעות.'],
-  ['תיאומים ולוח זמנים', 'מי מאשר, מי מתנגד ומי לא הגיב, ואילו מחלוקות מחכות להכרעה. לוח הזמנים מציג אבני דרך מול המועד המקורי, היום ותאריך ההנחה.'],
-  ['מדידת אפקטיביות', 'לפני תזכיר: שער מדידה 1 — מטרה, מדד מוצע, כלי או יעד, מקור נתונים ואחראי. לפני ההנחה: שער 2 — כרטיס מדידה מלא. אחרי התחילה: תצפיות ב-12, 24 ו-36 חודשים, ואבחנה בין בעיית יישום לבעיית לוגיקה.'],
-  ['אשף כרטיס המדידה', 'שבעה שלבים לפי תפיסת המדידה של יחידת ה-CDO: זיהוי, לוגיקת התערבות, סט מדדים (מכלי ליעד), מידתיות, תוכנית ניטור, הבטחת איכות והחזר השקעה. התוצאה: כרטיס להדפסה ו-JSON למערכת מדדין.'],
+// [title, transcript, start in seconds — from the narration timings]
+const CHAPTERS: [string, string, number][] = [
+  ['לוח הבקרה', 'שלושה מספרים פותחים את היום: כמה ימים נשארו עד ההנחה על שולחן הכנסת, כמה פריטים חסומים בחסימה קריטית, וכמה מהפריטים אושררו היום. מתחתם — "דורש החלטה היום": מה חוסם, מה הפעולה ומי האחראי.', 17.6],
+  ['העבודה שלי', 'כל אחד רואה רק את מה שעליו: חריגים, משימות ואשרור יומי. כל פעולה אפשר לבטל מיד בהודעה שמופיעה בתחתית המסך.', 38],
+  ['כל הפריטים ודף הפריט', 'הטבלה לקריאה בלבד, עם מיון, סינון ובחירת עמודות. עריכה נעשית בדף הפריט או בעריכה מהירה, כדי שלא יקרו שינויים בטעות.', 50],
+  ['תיאומים ולוח זמנים', 'מי מאשר, מי מתנגד ומי לא הגיב, ואילו מחלוקות מחכות להכרעה. לוח הזמנים מציג אבני דרך מול המועד המקורי, היום ותאריך ההנחה.', 68.6],
+  ['מדידת אפקטיביות', 'לפני תזכיר: שער מדידה 1 — מטרה, מדד מוצע, כלי או יעד, מקור נתונים ואחראי. לפני ההנחה: שער 2 — כרטיס מדידה מלא. אחרי התחילה: תצפיות ב-12, 24 ו-36 חודשים, ואבחנה בין בעיית יישום לבעיית לוגיקה.', 81.9],
+  ['אשף כרטיס המדידה', 'שבעה שלבים לפי תפיסת המדידה של יחידת ה-CDO: זיהוי, לוגיקת התערבות, סט מדדים (מכלי ליעד), מידתיות, תוכנית ניטור, הבטחת איכות והחזר השקעה. התוצאה: כרטיס להדפסה ו-JSON למערכת מדדין.', 107.7],
 ];
+
+const fmtTime = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
 export default function Guide() {
   const { log } = useStore();
   return (
     <>
-      <PageHead eyebrow="עזרה" title="סרטון ומדריך" lede="שלוש דקות על המערכת, ואחריהן התמלול המלא בפרקים. הכתוביות בעברית מופעלות כברירת מחדל." />
+      <PageHead eyebrow="עזרה" title="סרטון ומדריך" lede="שתי דקות וחצי על המערכת, ואחריהן התמלול המלא בפרקים. הכתוביות בעברית מופעלות כברירת מחדל." />
       <div className="grid c2">
         <Card title="סרטון ההדרכה"><TutorialVideo onPlay={() => log('guide', 'video_play')} /></Card>
         <Card title="פרקי הסרטון (תמלול)">
           <ol style={{ paddingInlineStart: 20, margin: 0 }}>
-            {CHAPTERS.map(([h, p]) => <li key={h} style={{ marginBottom: 10 }}><b>{h}.</b> {p}</li>)}
+            {CHAPTERS.map(([h, p, t]) => (
+              <li key={h} style={{ marginBottom: 10 }}>
+                <button type="button" className="link-btn" onClick={() => window.dispatchEvent(new CustomEvent('l360:seek', { detail: t }))} aria-label={`${h} — מעבר לדקה ${fmtTime(t)} בסרטון`}>
+                  <span className="num">{fmtTime(t)}</span> <b>{h}.</b>
+                </button> {p}
+              </li>
+            ))}
           </ol>
         </Card>
       </div>
