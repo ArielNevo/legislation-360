@@ -1,60 +1,73 @@
-// Pure business rules: exceptions, measurement schedule, diagnosis matrix, dashboard metrics.
-import type {
-  ExPostConclusion, Indicator, LegislativeItem, MeasurementGate, Observation, ProcedureStage, Tables,
-} from './types';
-import { TOOL_TYPES, isMissing } from './types';
+// Pure business rules: dates, exceptions with severity, measurement schedule, diagnosis.
+import type { Indicator, IndicatorTarget, LegislativeItem, MeasurementGate, Observation, ProcedureStage, Tables } from './types';
+import { TOOL_TYPES, GOAL_TYPES } from './types';
+import { EXCEPTION_SEVERITY, MEASUREMENT_SCHEDULE, SEVERITY_ORDER, THRESHOLDS, type Severity } from '../config/settings';
 
-export const addMonths = (iso: string, m: number) => {
-  const d = new Date(iso + 'T00:00:00Z');
-  d.setUTCMonth(d.getUTCMonth() + m);
-  return d.toISOString().slice(0, 10);
+/* ---------------- dates ---------------- */
+const parse = (iso: string) => {
+  const [y, m, d] = iso.split('-').map(Number);
+  return { y, m, d };
 };
+const fmt = (y: number, m: number, d: number) => `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+const daysInMonth = (y: number, m: number) => new Date(Date.UTC(y, m, 0)).getUTCDate();
+
+/** Calendar month arithmetic, clamped to the last day of the month (31.01 + 1 month = 28/29.02). */
+export function addMonths(iso: string, months: number): string {
+  const { y, m, d } = parse(iso);
+  const total = y * 12 + (m - 1) + months;
+  const ny = Math.floor(total / 12), nm = (total % 12) + 1;
+  return fmt(ny, nm, Math.min(d, daysInMonth(ny, nm)));
+}
 export const addDays = (iso: string, n: number) =>
   new Date(Date.parse(iso + 'T00:00:00Z') + n * 86_400_000).toISOString().slice(0, 10);
-export const daysBetween = (a: string, b: string) =>
-  Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000);
+export const daysBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000);
 
-/** Measurement points: 12/24/36 months after commencement; for a temporary provision the last
- *  point is moved to before the expiry date, and points after expiry are dropped. */
-export function measurementPoints(commencement: string, expiry?: string): string[] {
-  const pts = [12, 24, 36].map((m) => addMonths(commencement, m));
+/* ---------------- measurement schedule ---------------- */
+export interface MeasurementPoint { date: string; label: string; kind: 'annual' | 'interim' | 'expost' | 'pre_expiry' }
+
+/** Points after commencement: 12, 24 (interim review), 36 (full ex-post). For a temporary provision a
+ *  mandatory evaluation 6 months before expiry; points after it are dropped. */
+export function measurementSchedule(commencement: string, expiry?: string): MeasurementPoint[] {
+  const pts: MeasurementPoint[] = MEASUREMENT_SCHEDULE.pointsMonths.map((m) => ({
+    date: addMonths(commencement, m),
+    label: m === MEASUREMENT_SCHEDULE.interimMonths ? `${m} חודשים · ביקורת ביניים` : m === MEASUREMENT_SCHEDULE.expostMonths ? `${m} חודשים · הערכה בדיעבד` : `${m} חודשים`,
+    kind: m === MEASUREMENT_SCHEDULE.interimMonths ? 'interim' : m === MEASUREMENT_SCHEDULE.expostMonths ? 'expost' : 'annual',
+  }));
   if (!expiry) return pts;
-  const before = addDays(expiry, -30); // last point: 30 days before expiry
-  const kept = pts.filter((p) => p < before);
-  if (!kept.includes(before) && before > commencement) kept.push(before);
+  const pre = addMonths(expiry, -MEASUREMENT_SCHEDULE.temporaryLeadMonths);
+  const kept = pts.filter((p) => p.date < pre);
+  if (pre > commencement) kept.push({ date: pre, label: `${MEASUREMENT_SCHEDULE.temporaryLeadMonths} חודשים לפני פקיעה · הערכה מחייבת`, kind: 'pre_expiry' });
   return kept;
 }
+export const measurementPoints = (c: string, e?: string) => measurementSchedule(c, e).map((p) => p.date);
 
-/** Stage order helpers. Gate 1 must close before the memorandum; gate 2 before tabling. */
+/* ---------------- populations ---------------- */
+/** Work units: signs replace their chapter, so a split chapter is not counted twice. */
+export function workUnits(items: LegislativeItem[]): LegislativeItem[] {
+  const parents = new Set(items.filter((i) => i.parent_id && !i.deleted_at).map((i) => i.parent_id));
+  return items.filter((i) => !i.deleted_at && !parents.has(i.id));
+}
+export const activeUnits = (t: Pick<Tables, 'legislative_items'>) => workUnits(t.legislative_items).filter((i) => !i.commencement_date);
+
+/* ---------------- exceptions ---------------- */
 export const GATE1_BEFORE_STAGE = 'st03'; // הפצת תזכיר
 export const GATE2_BEFORE_STAGE = 'st09'; // הנחה על שולחן הכנסת
-
 const stageOrder = (stages: ProcedureStage[], id: string) => stages.find((s) => s.id === id)?.order ?? 0;
 
 export type ExceptionKind =
-  | 'no_lead_referent'
-  | 'gate1_missing'
-  | 'gate2_missing'
-  | 'gate_returned'
-  | 'open_dispute_overdue'
-  | 'milestone_slipped'
-  | 'task_overdue'
-  | 'not_confirmed'
-  | 'drafting_unassigned'
-  | 'coordination_no_response'
-  | 'observation_due'
-  | 'pages_behind'
-  | 'baseline_missing'
-  | 'limitations_missing';
+  | 'no_lead_referent' | 'gate1_missing' | 'gate2_missing' | 'gate_returned' | 'open_dispute_overdue'
+  | 'milestone_slipped' | 'task_overdue' | 'task_blocking_overdue' | 'not_confirmed' | 'drafting_unassigned'
+  | 'coordination_no_response' | 'observation_due' | 'pages_behind' | 'baseline_missing' | 'limitations_missing';
 
 export const EXCEPTION_LABELS: Record<ExceptionKind, string> = {
   no_lead_referent: 'אין רפרנט מוביל',
   gate1_missing: 'שער מדידה 1 לא אושר והפריט עבר לתזכיר',
   gate2_missing: 'שער מדידה 2 לא אושר לקראת הנחה',
-  gate_returned: 'שער הוחזר לתיקון',
+  gate_returned: 'שער מדידה הוחזר לתיקון',
   open_dispute_overdue: 'מחלוקת פתוחה שעבר מועד הכרעתה',
   milestone_slipped: 'אבן דרך נדחתה ממועדה המקורי',
   task_overdue: 'משימה באיחור',
+  task_blocking_overdue: 'משימה באיחור שחוסמת אבן דרך',
   not_confirmed: 'לא אושרר היום',
   drafting_unassigned: 'אין מבנה משויך',
   coordination_no_response: 'גורם מאשר לא הגיב',
@@ -64,62 +77,135 @@ export const EXCEPTION_LABELS: Record<ExceptionKind, string> = {
   limitations_missing: 'מדד ללא מגבלות (שדה חובה)',
 };
 
-export interface ExceptionHit { kind: ExceptionKind; item_id: string; detail?: string }
+/** What to do about each exception — the action text in "requires a decision today". */
+export const EXCEPTION_ACTION: Record<ExceptionKind, string> = {
+  no_lead_referent: 'לשייך רפרנט מוביל',
+  gate1_missing: 'להשלים ולהגיש את שער 1',
+  gate2_missing: 'להשלים את כרטיס המדידה (שער 2)',
+  gate_returned: 'לתקן לפי ההערה ולהגיש שוב',
+  open_dispute_overdue: 'להכריע במחלוקת',
+  milestone_slipped: 'לאשר מועד חדש או להחזיר למסלול',
+  task_overdue: 'לסגור או לעדכן מועד',
+  task_blocking_overdue: 'לסגור את המשימה החוסמת',
+  not_confirmed: 'לאשרר שהמידע עדכני',
+  drafting_unassigned: 'לשייך מבנה',
+  coordination_no_response: 'לפנות שוב לגורם המאשר',
+  observation_due: 'להזין תצפית עם מקור ותאריך',
+  pages_behind: 'לבחון חלוקת עבודה',
+  baseline_missing: 'למדוד ערך בסיס לפני התחילה',
+  limitations_missing: 'למלא מגבלות במדד',
+};
+
+/** Where in the item page each exception is handled. */
+export const EXCEPTION_ANCHOR: Record<ExceptionKind, string> = {
+  no_lead_referent: 'people', gate1_missing: 'gates', gate2_missing: 'gates', gate_returned: 'gates',
+  open_dispute_overdue: 'coordination', milestone_slipped: 'milestones', task_overdue: 'tasks', task_blocking_overdue: 'tasks',
+  not_confirmed: 'top', drafting_unassigned: 'people', coordination_no_response: 'coordination', observation_due: 'indicators',
+  pages_behind: 'statuses', baseline_missing: 'indicators', limitations_missing: 'indicators',
+};
+
+export interface ExceptionHit {
+  kind: ExceptionKind;
+  item_id: string;
+  severity: Severity;
+  detail?: string;
+  owner_id?: string;
+  since: string; // date the exception started (or best known)
+  anchor: string;
+}
 
 export function findExceptions(t: Tables, today: string): ExceptionHit[] {
   const hits: ExceptionHit[] = [];
-  const items = t.legislative_items.filter((i) => !i.deleted_at);
-  const gate = (id: string, g: 1 | 2) => t.measurement_gates.find((x) => x.item_id === id && x.gate === g);
-  for (const it of items) {
-    const ord = stageOrder(t.procedure_stages, it.stage_id);
-    if (!it.lead_referent_id) hits.push({ kind: 'no_lead_referent', item_id: it.id });
-    if (!it.drafter_id && ord >= stageOrder(t.procedure_stages, 'st05') && !it.commencement_date)
-      hits.push({ kind: 'drafting_unassigned', item_id: it.id });
+  const units = workUnits(t.legislative_items);
+  const itemById = new Map(t.legislative_items.map((i) => [i.id, i]));
+  const add = (kind: ExceptionKind, item_id: string, since: string, detail?: string, owner_id?: string) => {
+    const it = itemById.get(item_id);
+    if (!it || it.deleted_at) return;
+    hits.push({ kind, item_id, severity: EXCEPTION_SEVERITY[kind], detail, owner_id: owner_id ?? it.lead_referent_id, since, anchor: EXCEPTION_ANCHOR[kind] });
+  };
+  const gate = (id: string, g: 1 | 2) => t.measurement_gates.find((x) => x.item_id === id && x.gate === g && !x.deleted_at);
+  const leadOf = t.people.find((p) => p.role === 'arrangements_lead')?.id;
+  const draftLead = t.people.find((p) => p.role === 'drafting_lead')?.id;
+  const ord = (id: string) => stageOrder(t.procedure_stages, id);
+
+  for (const it of units) {
+    if (it.commencement_date) continue;
+    const o = ord(it.stage_id);
+    const since = it.updated_at.slice(0, 10);
+    if (!it.lead_referent_id) add('no_lead_referent', it.id, it.created_at.slice(0, 10), undefined, leadOf);
+    if (!it.drafter_id && o >= ord('st05')) add('drafting_unassigned', it.id, since, undefined, draftLead);
     const g1 = gate(it.id, 1), g2 = gate(it.id, 2);
-    if (ord >= stageOrder(t.procedure_stages, GATE1_BEFORE_STAGE) && g1?.state !== 'approved')
-      hits.push({ kind: 'gate1_missing', item_id: it.id });
-    if (ord >= stageOrder(t.procedure_stages, GATE2_BEFORE_STAGE) - 1 && g2?.state !== 'approved')
-      hits.push({ kind: 'gate2_missing', item_id: it.id });
-    for (const g of [g1, g2]) if (g?.state === 'returned') hits.push({ kind: 'gate_returned', item_id: it.id, detail: g.reason });
-    if (!it.commencement_date && it.last_confirmed !== today) hits.push({ kind: 'not_confirmed', item_id: it.id });
-    if (!it.commencement_date && it.pages_total - it.pages_done > 15 && ord <= stageOrder(t.procedure_stages, 'st07'))
-      hits.push({ kind: 'pages_behind', item_id: it.id, detail: `${it.pages_total - it.pages_done} עמודים` });
+    if (o >= ord(GATE1_BEFORE_STAGE) && g1?.state !== 'approved' && g1?.state !== 'returned') add('gate1_missing', it.id, since);
+    if (o >= ord(GATE2_BEFORE_STAGE) - 1 && g2?.state !== 'approved' && g2?.state !== 'returned') add('gate2_missing', it.id, since);
+    for (const g of [g1, g2]) if (g?.state === 'returned') add('gate_returned', it.id, g.date ?? since, `שער ${g.gate}: ${g.reason ?? ''}`);
+    if (it.last_confirmed !== today) add('not_confirmed', it.id, it.last_confirmed ?? since);
+    if (it.pages_total - it.pages_done > THRESHOLDS.pagesBehind && o >= ord('st05') && o <= ord('st07'))
+      add('pages_behind', it.id, since, `${it.pages_total - it.pages_done} עמודים`, it.drafter_id ?? draftLead);
   }
+  const unitIds = new Set(units.filter((u) => !u.commencement_date).map((u) => u.id));
+  const parentOf = (id: string) => (unitIds.has(id) ? id : t.legislative_items.find((i) => i.parent_id === id && unitIds.has(i.id))?.id ?? id);
   for (const d of t.decisions_needed) if (!d.deleted_at && !d.resolution && d.due < today)
-    hits.push({ kind: 'open_dispute_overdue', item_id: d.item_id, detail: d.issue });
+    add('open_dispute_overdue', parentOf(d.item_id), d.due, d.issue, leadOf);
   for (const m of t.milestones) if (!m.deleted_at && !m.actual && m.planned_current > m.planned_original)
-    hits.push({ kind: 'milestone_slipped', item_id: m.item_id, detail: `${m.label}: ${daysBetween(m.planned_original, m.planned_current)} ימים` });
+    add('milestone_slipped', parentOf(m.item_id), m.planned_original, `${m.label}: נדחה ב-${daysBetween(m.planned_original, m.planned_current)} ימים`);
   for (const k of t.tasks) if (!k.deleted_at && k.status !== 'done' && k.due < today)
-    hits.push({ kind: 'task_overdue', item_id: k.item_id, detail: k.title });
+    add(k.blocks_milestone_id ? 'task_blocking_overdue' : 'task_overdue', parentOf(k.item_id), k.due, k.title, k.owner_id);
   for (const c of t.coordination_requests) if (!c.deleted_at && c.role === 'approver' && c.status === 'no_response')
-    hits.push({ kind: 'coordination_no_response', item_id: c.item_id, detail: c.party });
+    add('coordination_no_response', parentOf(c.item_id), c.updated_at.slice(0, 10), c.party);
   for (const ind of t.indicators) {
-    if (ind.deleted_at) continue;
-    if (isMissing(ind.baseline)) hits.push({ kind: 'baseline_missing', item_id: ind.item_id, detail: ind.name });
-    if (!ind.limitations.trim()) hits.push({ kind: 'limitations_missing', item_id: ind.item_id, detail: ind.name });
+    if (ind.deleted_at || !ind.item_id) continue;
+    const ml = t.measurement_gates.find((g) => g.item_id === ind.item_id && g.gate === 1)?.measurement_owner_id;
+    if (ind.baseline && typeof ind.baseline === 'object') add('baseline_missing', ind.item_id, ind.updated, ind.name, ml);
+    if (!ind.limitations.trim()) add('limitations_missing', ind.item_id, ind.updated, ind.name, ml);
   }
-  for (const it of items) {
+  for (const it of units) {
     if (!it.commencement_date) continue;
-    for (const p of measurementPoints(it.commencement_date, it.expiry_date)) {
-      // request goes out 30 days ahead and stays open 60 days after the point
-      if (daysBetween(today, p) > 30 || daysBetween(p, today) > 60) continue;
+    const ml = t.measurement_gates.find((g) => g.item_id === it.id && g.gate === 1)?.measurement_owner_id;
+    for (const p of measurementSchedule(it.commencement_date, it.expiry_date)) {
+      if (daysBetween(today, p.date) > THRESHOLDS.observationLeadDays || daysBetween(p.date, today) > THRESHOLDS.observationGraceDays) continue;
       for (const ind of t.indicators.filter((x) => x.item_id === it.id && !x.deleted_at)) {
-        const has = t.observations.some((o) => o.indicator_id === ind.id && Math.abs(daysBetween(o.date, p)) <= 60);
-        if (!has) hits.push({ kind: 'observation_due', item_id: it.id, detail: `${ind.name} · ${p}` });
+        const has = t.observations.some((o) => o.indicator_id === ind.id && !o.deleted_at && Math.abs(daysBetween(o.date, p.date)) <= THRESHOLDS.observationGraceDays);
+        if (!has) add('observation_due', it.id, addDays(p.date, -THRESHOLDS.observationLeadDays), `${ind.name} · ${p.date.split('-').reverse().join('.')}`, ml);
       }
     }
   }
-  return hits;
+  return hits.sort((a, b) => SEVERITY_ORDER[b.severity] - SEVERITY_ORDER[a.severity] || a.since.localeCompare(b.since));
 }
 
-/** Is an indicator's latest observation at or beyond its target for that year? */
+/** Item severity = the highest severity among its exceptions. */
+export function itemSeverity(hits: ExceptionHit[], itemId: string): Severity | 'none' {
+  let best: Severity | 'none' = 'none';
+  for (const h of hits) if (h.item_id === itemId && SEVERITY_ORDER[h.severity] > SEVERITY_ORDER[best]) best = h.severity;
+  return best;
+}
+
+export function severityDistribution(t: Tables, today: string) {
+  const hits = findExceptions(t, today);
+  const units = activeUnits(t);
+  const dist = { critical: 0, warning: 0, info: 0, none: 0 };
+  for (const u of units) dist[itemSeverity(hits, u.id)]++;
+  return { ...dist, total: units.length, criticalShare: units.length ? dist.critical / units.length : 0 };
+}
+
+/* ---------------- indicators and diagnosis ---------------- */
+export function targetsFor(ind: Indicator, rows: IndicatorTarget[]) {
+  const mine = rows.filter((r) => r.indicator_id === ind.id && !r.deleted_at).sort((a, b) => a.year - b.year);
+  return [1, 2, 3, 4].map((y) => {
+    const r = mine.find((m) => m.year === y);
+    return { year: y, target: r?.target ?? ind.targets[y - 1], success: r?.success, failure: r?.failure };
+  });
+}
+
+/** Measurement year of a date relative to commencement (1..4). */
+export const measurementYear = (commencement: string, date: string) =>
+  Math.max(1, Math.min(4, Math.ceil(daysBetween(commencement, date) / 365.25)));
+
+/** Did the latest observation reach that year's target (field 12)? */
 export function indicatorAchieved(ind: Indicator, obs: Observation[], commencement: string): boolean | undefined {
-  const mine = obs.filter((o) => o.indicator_id === ind.id && !o.deleted_at).sort((a, b) => a.date.localeCompare(b.date));
-  const last = mine.at(-1);
+  const last = obs.filter((o) => o.indicator_id === ind.id && !o.deleted_at).sort((a, b) => a.date.localeCompare(b.date)).at(-1);
   if (!last) return undefined;
-  const year = Math.max(1, Math.min(4, Math.ceil(daysBetween(commencement, last.date) / 365)));
-  const target = ind.targets[year - 1];
-  if (target === undefined) return undefined;
+  const target = ind.targets[measurementYear(commencement, last.date) - 1];
+  if (target === undefined || !Number.isFinite(target)) return undefined;
   return ind.higher_is_better ? last.value >= target : last.value <= target;
 }
 
@@ -141,47 +227,26 @@ export function diagnose(toolAchieved: boolean | undefined, goalAchieved: boolea
   return 'other_cause';
 }
 
-/** A group is "achieved" when a majority of its indicators with data met target. */
-function groupAchieved(results: (boolean | undefined)[]): boolean | undefined {
+/** A group is "achieved" when a majority of its indicators with data met target (TODO: לאשר — כלל הרוב). */
+export function groupAchieved(results: (boolean | undefined)[]): boolean | undefined {
   const known = results.filter((r): r is boolean => r !== undefined);
   if (!known.length) return undefined;
   return known.filter(Boolean).length * 2 > known.length;
 }
 
-export function diagnoseItem(t: Tables, item: LegislativeItem) {
+export function diagnoseItem(t: Pick<Tables, 'indicators' | 'observations'>, item: LegislativeItem) {
   if (!item.commencement_date) return { tool: undefined, goal: undefined, diagnosis: 'insufficient_data' as Diagnosis };
   const inds = t.indicators.filter((i) => i.item_id === item.id && !i.deleted_at);
   const res = (pred: (i: Indicator) => boolean) =>
     groupAchieved(inds.filter(pred).map((i) => indicatorAchieved(i, t.observations, item.commencement_date!)));
   const tool = res((i) => TOOL_TYPES.includes(i.type));
-  const goal = res((i) => !TOOL_TYPES.includes(i.type));
+  const goal = res((i) => GOAL_TYPES.includes(i.type)); // efficiency stands apart from the matrix
   return { tool, goal, diagnosis: diagnose(tool, goal) };
 }
 
-export function suggestConclusion(d: Diagnosis): ExPostConclusion {
+export function suggestConclusion(d: Diagnosis) {
   return d === 'works' ? 'achieved' : d === 'insufficient_data' ? 'undetermined' : d === 'other_cause' ? 'partial' : 'not_achieved';
 }
 
-export const gateLabel = (g?: MeasurementGate) =>
-  ({ not_started: 'טרם התחיל', submitted: 'הוגש לאישור', approved: 'אושר', returned: 'הוחזר' })[g?.state ?? 'not_started'];
-
-/** Dashboard metrics — every number is a direct query over the records, with drill-down ids. */
-export function dashboardMetrics(t: Tables, today: string) {
-  const items = t.legislative_items.filter((i) => !i.deleted_at);
-  const active = items.filter((i) => !i.commencement_date);
-  const ids = (xs: { id: string }[]) => xs.map((x) => x.id);
-  const gateOk = (id: string, g: 1 | 2) => t.measurement_gates.some((x) => x.item_id === id && x.gate === g && x.state === 'approved');
-  const exc = findExceptions(t, today);
-  return [
-    { key: 'active', label: 'פריטים פעילים', ids: ids(active) },
-    { key: 'with_lead', label: 'עם רפרנט מוביל', ids: ids(active.filter((i) => i.lead_referent_id)) },
-    { key: 'disputes', label: 'במחלוקת', ids: ids(active.filter((i) => i.coordination_status === 'dispute')) },
-    { key: 'agreed', label: 'תיאום הושלם', ids: ids(active.filter((i) => i.coordination_status === 'agreed')) },
-    { key: 'drafting', label: 'בהבניה', ids: ids(active.filter((i) => i.drafting_status === 'drafting' || i.drafting_status === 'review')) },
-    { key: 'gate1', label: 'שער 1 אושר', ids: ids(active.filter((i) => gateOk(i.id, 1))) },
-    { key: 'gate2', label: 'שער 2 אושר', ids: ids(active.filter((i) => gateOk(i.id, 2))) },
-    { key: 'confirmed', label: 'אושררו היום', ids: ids(active.filter((i) => i.last_confirmed === today)) },
-    { key: 'exceptions', label: 'פריטים עם חריג', ids: [...new Set(exc.map((e) => e.item_id))] },
-    { key: 'in_force', label: 'חוקים בתוקף', ids: ids(items.filter((i) => i.commencement_date)) },
-  ];
-}
+export const gateOf = (t: Pick<Tables, 'measurement_gates'>, itemId: string, g: 1 | 2): MeasurementGate | undefined =>
+  t.measurement_gates.find((x) => x.item_id === itemId && x.gate === g && !x.deleted_at);

@@ -1,9 +1,11 @@
-import type { AuditEntry, Person, Role, Row, TableName, Tables } from './types';
-import { canWrite } from './permissions';
+import type { AuditEntry, Origin, Person, Role, Row, TableName, Tables } from './types';
+import { TABLE_NAMES } from './types';
+import { canWrite, ctxFromTables } from './permissions';
+import { ValidationError, validateWrite } from './validation';
 
 export class ConflictError extends Error {
   constructor(public current: number, public expected: number) {
-    super(`הרשומה עודכנה בינתיים על ידי משתמש אחר (גרסה ${current}, ציפית ל-${expected}). רעננו ונסו שוב.`);
+    super(`הרשומה עודכנה בינתיים (גרסה ${current}, ציפית ל-${expected}). השינוי שלך לא נשמר — רעננו ונסו שוב.`);
   }
 }
 export class PermissionError extends Error {
@@ -11,38 +13,55 @@ export class PermissionError extends Error {
     super(`אין הרשאה לתפקיד "${role}" לערוך ${table}.${field}`);
   }
 }
+export { ValidationError };
 
-type RowOf<T extends TableName> = Tables[T][number];
+export type RowOf<T extends TableName> = Tables[T][number];
+export type NewRow<T extends TableName> = Omit<RowOf<T>, keyof Row> & { origin?: Record<string, Origin> };
+
+export interface WriteResult<T extends TableName> { row: RowOf<T>; auditIds: string[] }
 
 /**
- * One interface, three runtimes (memory / gas / http). Only the storage layer changes;
- * permission checks live behind this interface — i.e. on the "server" side of it.
+ * One interface, three runtimes (memory / gas / http). Only storage changes; permission checks and
+ * validation live behind this interface — i.e. on the "server" side of it.
  */
 export interface Repository {
   list<T extends TableName>(table: T): RowOf<T>[];
   get<T extends TableName>(table: T, id: string): RowOf<T> | undefined;
-  update<T extends TableName>(
-    table: T,
-    id: string,
-    patch: Partial<RowOf<T>>,
-    expectedVersion: number,
-    actor: Person,
-    via?: AuditEntry['via'],
-  ): RowOf<T>;
-  create<T extends TableName>(table: T, data: Omit<RowOf<T>, keyof Row>, actor: Person): RowOf<T>;
+  tables(): Tables;
+  update<T extends TableName>(table: T, id: string, patch: Partial<RowOf<T>>, expectedVersion: number, actor: Person, via?: AuditEntry['via']): RowOf<T>;
+  create<T extends TableName>(table: T, data: NewRow<T>, actor: Person, via?: AuditEntry['via']): RowOf<T>;
   softDelete(table: TableName, id: string, expectedVersion: number, actor: Person): void;
+  /** Reverse a set of audit entries (newest first) as a new, audited change. */
+  undo(auditIds: string[], actor: Person): void;
   audit(): AuditEntry[];
+  lastAuditIds(): string[];
   subscribe(fn: () => void): () => void;
 }
 
 let seq = 0;
-const newId = (p: string) => `${p}_${Date.now().toString(36)}${(seq++).toString(36)}`;
+export const newId = (p: string) => `${p}_${Date.now().toString(36)}${(seq++).toString(36)}`;
+
+export interface RepoOptions {
+  now?: () => string;
+  today: string;
+  /** Called after every successful change (persistence hook). */
+  onChange?: (data: Tables, audit: AuditEntry[]) => void;
+}
 
 export class MemoryRepository implements Repository {
-  private log: AuditEntry[] = [];
+  private log: AuditEntry[];
   private listeners = new Set<() => void>();
-  constructor(private data: Tables, private now: () => string = () => new Date().toISOString()) {}
+  private lastIds: string[] = [];
+  private now: () => string;
+  constructor(private data: Tables, private opts: RepoOptions, audit: AuditEntry[] = []) {
+    this.now = opts.now ?? (() => new Date().toISOString());
+    this.log = audit;
+    for (const t of TABLE_NAMES) if (!this.data[t]) (this.data as unknown as Record<string, unknown[]>)[t] = [];
+  }
 
+  tables(): Tables {
+    return Object.fromEntries(TABLE_NAMES.map((t) => [t, this.list(t)])) as unknown as Tables;
+  }
   list<T extends TableName>(table: T): RowOf<T>[] {
     return (this.data[table] as RowOf<T>[]).filter((r) => !r.deleted_at);
   }
@@ -50,42 +69,45 @@ export class MemoryRepository implements Repository {
     return this.list(table).find((r) => r.id === id);
   }
 
-  update<T extends TableName>(
-    table: T,
-    id: string,
-    patch: Partial<RowOf<T>>,
-    expectedVersion: number,
-    actor: Person,
-    via: AuditEntry['via'] = 'direct',
-  ): RowOf<T> {
+  private check(table: TableName, actor: Person, before: Record<string, unknown> | undefined, after: Record<string, unknown>, fields: string[], patch: Record<string, unknown>) {
+    const ctx = ctxFromTables(this.data);
+    for (const f of fields) if (!canWrite(actor, table, f, before ?? after, patch[f], ctx)) throw new PermissionError(actor.role, table, f);
+    const problems = validateWrite(table, before, after, actor, this.data, this.opts.today);
+    if (problems.length) throw new ValidationError(problems);
+  }
+
+  update<T extends TableName>(table: T, id: string, patch: Partial<RowOf<T>>, expectedVersion: number, actor: Person, via: AuditEntry['via'] = 'direct'): RowOf<T> {
     const rows = this.data[table] as RowOf<T>[];
     const idx = rows.findIndex((r) => r.id === id && !r.deleted_at);
     if (idx < 0) throw new Error(`לא נמצאה רשומה ${id}`);
     const row = rows[idx];
-    for (const [field, value] of Object.entries(patch)) {
-      if (!canWrite(actor, table, field, row as unknown as Record<string, unknown>, value)) {
-        throw new PermissionError(actor.role, table, field);
-      }
-    }
     if (row.version !== expectedVersion) throw new ConflictError(row.version, expectedVersion);
+    const p = patch as Record<string, unknown>;
+    const changed = Object.keys(p).filter((f) => JSON.stringify((row as unknown as Record<string, unknown>)[f]) !== JSON.stringify(p[f]));
+    if (!changed.length) return row;
+    const next = { ...row, ...patch } as RowOf<T>;
+    this.check(table, actor, row as unknown as Record<string, unknown>, next as unknown as Record<string, unknown>, changed.filter((f) => f !== 'origin'), p);
     const at = this.now();
-    for (const [field, value] of Object.entries(patch)) {
-      const old = (row as unknown as Record<string, unknown>)[field];
-      if (JSON.stringify(old) === JSON.stringify(value)) continue;
-      this.log.push({ id: newId('aud'), at, actor_id: actor.id, table, row_id: id, field, old_value: old, new_value: value, via });
+    this.lastIds = [];
+    for (const field of changed) {
+      if (field === 'origin') continue;
+      const e: AuditEntry = { id: newId('aud'), at, actor_id: actor.id, table, row_id: id, field, old_value: (row as unknown as Record<string, unknown>)[field], new_value: p[field], via };
+      this.log.push(e);
+      this.lastIds.push(e.id);
     }
-    const next = { ...row, ...patch, version: row.version + 1, updated_at: at } as RowOf<T>;
-    rows[idx] = next;
+    rows[idx] = { ...next, version: row.version + 1, updated_at: at };
     this.emit();
-    return next;
+    return rows[idx];
   }
 
-  create<T extends TableName>(table: T, data: Omit<RowOf<T>, keyof Row>, actor: Person): RowOf<T> {
-    if (!canWrite(actor, table, '*', data as Record<string, unknown>)) throw new PermissionError(actor.role, table, '*');
+  create<T extends TableName>(table: T, data: NewRow<T>, actor: Person, via: AuditEntry['via'] = 'direct'): RowOf<T> {
     const at = this.now();
-    const row = { ...data, id: newId(table.slice(0, 3)), version: 1, created_at: at, updated_at: at } as RowOf<T>;
+    const row = { ...data, id: newId(table.slice(0, 3)), version: 1, created_at: at, updated_at: at } as unknown as RowOf<T>;
+    this.check(table, actor, undefined, row as unknown as Record<string, unknown>, ['*'], {});
     (this.data[table] as RowOf<T>[]).push(row);
-    this.log.push({ id: newId('aud'), at, actor_id: actor.id, table, row_id: row.id, field: '*', old_value: null, new_value: 'created', via: 'direct' });
+    const e: AuditEntry = { id: newId('aud'), at, actor_id: actor.id, table, row_id: row.id, field: '*', old_value: null, new_value: 'נוצר', via };
+    this.log.push(e);
+    this.lastIds = [e.id];
     this.emit();
     return row;
   }
@@ -94,14 +116,30 @@ export class MemoryRepository implements Repository {
     this.update(table, id, { deleted_at: this.now() } as never, expectedVersion, actor);
   }
 
-  audit() {
-    return [...this.log];
+  undo(auditIds: string[], actor: Person) {
+    const entries = this.log.filter((e) => auditIds.includes(e.id)).reverse();
+    const byRow = new Map<string, { table: TableName; id: string; patch: Record<string, unknown> }>();
+    for (const e of entries) {
+      const key = `${e.table}:${e.row_id}`;
+      const g = byRow.get(key) ?? { table: e.table as TableName, id: e.row_id, patch: {} };
+      if (e.field === '*') g.patch.deleted_at = this.now();
+      else g.patch[e.field] = e.old_value;
+      byRow.set(key, g);
+    }
+    for (const g of byRow.values()) {
+      const row = this.get(g.table, g.id);
+      if (row) this.update(g.table, g.id, g.patch as never, row.version, actor, 'undo');
+    }
   }
+
+  audit() { return [...this.log]; }
+  lastAuditIds() { return [...this.lastIds]; }
   subscribe(fn: () => void) {
     this.listeners.add(fn);
-    return () => this.listeners.delete(fn);
+    return () => { this.listeners.delete(fn); };
   }
   private emit() {
+    this.opts.onChange?.(this.data, this.log);
     this.listeners.forEach((f) => f());
   }
 }

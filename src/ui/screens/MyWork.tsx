@@ -1,0 +1,106 @@
+import { useMemo } from 'react';
+import { ROLE_LABELS, canApproveGate } from '../../core/permissions';
+import { activeUnits, EXCEPTION_ACTION, EXCEPTION_LABELS, findExceptions } from '../../core/rules';
+import { pendingSuggestions } from '../../core/ai';
+import type { LegislativeItem, Person } from '../../core/types';
+import type { Repository } from '../../core/repository';
+import { Card, Empty, fmtDate, Icon, ItemLink, PageHead, SeverityTag, StatusBadge, Term } from '../kit';
+import { useStore, useTables, useWrite } from '../store';
+
+/** Confirm "the information is current" for a set of items (one audited change per item + a confirmation row). */
+export function confirmItems(repo: Repository, me: Person, items: LegislativeItem[], today: string) {
+  for (const it of items) {
+    const cur = repo.get('legislative_items', it.id)!;
+    repo.update('legislative_items', it.id, { last_confirmed: today }, cur.version, me);
+    repo.create('confirmations', { item_id: it.id, person_id: me.id, date: today }, me);
+  }
+}
+
+export function MyWork() {
+  const { me, today, repo, log } = useStore();
+  const t = useTables();
+  const write = useWrite();
+  const hits = useMemo(() => findExceptions(t, today), [t, today]);
+  const mine = hits.filter((h) => h.owner_id === me.id);
+  const units = activeUnits(t);
+  const myItems = units.filter((i) => i.lead_referent_id === me.id || i.drafter_id === me.id);
+  const unconfirmed = myItems.filter((i) => i.last_confirmed !== today);
+  const tasks = t.tasks.filter((k) => k.owner_id === me.id && k.status !== 'done').sort((a, b) => a.due.localeCompare(b.due));
+  const item = (id: string) => t.legislative_items.find((i) => i.id === id);
+  const gatesToReview = canApproveGate(me) ? t.measurement_gates.filter((g) => g.state === 'submitted') : [];
+  const aiPending = me.role === 'measurement_lead' || me.role === 'arrangements_lead' || me.role === 'admin' ? pendingSuggestions(t).length : 0;
+
+  return (
+    <>
+      <PageHead eyebrow={ROLE_LABELS[me.role]} title={`העבודה של ${me.name.split(' ')[0]}`}
+        lede={`${mine.length} חריגים אצלך · ${tasks.length} משימות פתוחות · ${unconfirmed.length} פריטים לאשרור היום`} />
+
+      {myItems.length > 0 && (
+        <Card id="confirm" title={<><Term k="confirm">אשרור</Term> יומי</>} sub="סמנו שהמידע בפריטים שלכם עדכני. אפשר לבטל מיד מההודעה."
+          aside={unconfirmed.length > 0 && <button onClick={() => write(() => { confirmItems(repo, me, unconfirmed, today); log('mine', 'confirm', String(unconfirmed.length)); }, `אושררו ${unconfirmed.length} פריטים`)}><Icon name="check" />אשרור כל {unconfirmed.length} הפריטים</button>}>
+          <ul className="list">
+            {myItems.map((it) => (
+              <li key={it.id}>
+                <StatusBadge domain="confirm" value={it.last_confirmed === today ? 'today' : 'stale'} label={it.last_confirmed === today ? 'אושרר היום' : `אושרר ב-${fmtDate(it.last_confirmed)}`} />
+                <div className="grow"><ItemLink id={it.id} title={it.title} /><div className="meta">{it.lead_referent_id === me.id ? 'רפרנט מוביל' : 'מבנה'} · <StatusBadge domain="coordination" value={it.coordination_status} /></div></div>
+                {it.last_confirmed !== today && <button className="ghost sm" onClick={() => write(() => { confirmItems(repo, me, [it], today); log('mine', 'confirm', '1'); }, 'הפריט אושרר')}>אשרור</button>}
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+
+      <div className="grid c2">
+        <Card id="exceptions" title="חריגים אצלי" sub="ממוינים לפי חומרה ואז לפי ותק">
+          {mine.length === 0 ? <Empty title="אין חריגים אצלך">יום שקט. אפשר לעבור על הפריטים שלך או על התיאומים.</Empty> : (
+            <ul className="list">
+              {mine.slice(0, 20).map((h, i) => (
+                <li key={i}>
+                  <SeverityTag s={h.severity} />
+                  <div className="grow">
+                    <a href={`#/item/${h.item_id}/${h.anchor}`} onClick={() => log('mine', 'exception_open', `${h.kind}:${h.item_id}`)}>{item(h.item_id)?.title}</a>
+                    <div className="meta">{EXCEPTION_LABELS[h.kind]}{h.detail ? ` · ${h.detail}` : ''} · מאז <span className="num">{fmtDate(h.since)}</span></div>
+                    <div className="meta"><b>לפעולה:</b> {EXCEPTION_ACTION[h.kind]}</div>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+          {mine.length > 20 && <p className="muted small">ועוד {mine.length - 20} חריגים — ראו ב<a href="#/items">כל הפריטים</a>.</p>}
+        </Card>
+
+        <Card id="tasks" title="המשימות שלי">
+          {tasks.length === 0 ? <Empty title="אין משימות פתוחות" /> : (
+            <ul className="list">
+              {tasks.map((k) => (
+                <li key={k.id}>
+                  <StatusBadge domain="task" value={k.due < today ? 'overdue' : k.status} label={k.due < today ? 'באיחור' : undefined} />
+                  <div className="grow">
+                    <div>{k.title}</div>
+                    <div className="meta"><ItemLink id={k.item_id} title={item(k.item_id)?.title ?? ''} anchor="tasks" /> · עד <span className="num">{fmtDate(k.due)}</span>{k.blocks_milestone_id && <> · <b>חוסמת אבן דרך</b></>}</div>
+                  </div>
+                  <button className="ghost sm" onClick={() => write(() => { repo.update('tasks', k.id, { status: 'done' }, k.version, me); log('mine', 'exception_closed', `task:${k.id}`); }, 'המשימה סומנה כבוצעה')}><Icon name="check" size={16} />בוצעה</button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+
+        {gatesToReview.length > 0 && (
+          <Card id="gates" title="שערי מדידה שממתינים לאישורך" aside={<a href="#/effectiveness">לכל השערים</a>}>
+            <ul className="list">
+              {gatesToReview.map((g) => (
+                <li key={g.id}><StatusBadge domain="gate" value={g.state} /><div className="grow"><ItemLink id={g.item_id} title={item(g.item_id)?.title ?? ''} anchor="gates" /><div className="meta">שער {g.gate}</div></div></li>
+              ))}
+            </ul>
+          </Card>
+        )}
+        {aiPending > 0 && (
+          <Card title="הצעות שממתינות לאישור" aside={<a href="#/ai">לתור ההצעות</a>}>
+            <p style={{ margin: 0 }}>{aiPending} הצעות של מנוע הכללים (משימות מסיכומי דיון, מדדים מוצעים). שום הצעה לא נכנסת לנתונים בלי אישור.</p>
+          </Card>
+        )}
+      </div>
+    </>
+  );
+}

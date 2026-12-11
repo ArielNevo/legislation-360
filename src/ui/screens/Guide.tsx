@@ -1,0 +1,62 @@
+import { useEffect, useRef, useState } from 'react';
+import { Card, Icon, PageHead, Term } from '../kit';
+import { useStore } from '../store';
+
+const BASE = import.meta.env.BASE_URL;
+const SRC = { mp4: `${BASE}media/tutorial.mp4`, webm: `${BASE}media/tutorial.webm`, vtt: `${BASE}media/tutorial.he.vtt`, poster: `${BASE}media/tutorial-poster.jpg` };
+
+/** Tutorial video with Hebrew captions (on by default) and a text transcript below it in the guide. */
+export function TutorialVideo({ onPlay }: { onPlay?: () => void }) {
+  const ref = useRef<HTMLVideoElement>(null);
+  const [missing, setMissing] = useState(false);
+  useEffect(() => {
+    const v = ref.current;
+    if (!v) return;
+    const tr = v.textTracks?.[0];
+    if (tr) tr.mode = 'showing';
+  }, []);
+  if (missing) return <div className="video" style={{ display: 'grid', placeItems: 'center', color: '#fff', padding: 20, textAlign: 'center' }}>הסרטון לא נטען. אפשר לקרוא את התמלול המלא בעמוד "סרטון ומדריך".</div>;
+  return (
+    <div className="video-wrap">
+      <video ref={ref} className="video" controls preload="metadata" poster={SRC.poster} playsInline onPlay={onPlay} onError={() => setMissing(true)}
+        aria-label="סרטון הדרכה: היכרות עם Legislation 360 (כשלוש דקות, עם כתוביות בעברית)">
+        <source src={SRC.webm} type="video/webm" />
+        <source src={SRC.mp4} type="video/mp4" onError={() => setMissing(true)} />
+        <track kind="captions" srcLang="he" label="עברית" src={SRC.vtt} default />
+      </video>
+    </div>
+  );
+}
+
+const CHAPTERS: [string, string][] = [
+  ['לוח הבקרה', 'שלושה מספרים פותחים את היום: כמה ימים נשארו עד ההנחה על שולחן הכנסת, כמה פריטים חסומים בחסימה קריטית, וכמה מהפריטים אושררו היום. מתחתם — "דורש החלטה היום": מה חוסם, מה הפעולה ומי האחראי.'],
+  ['העבודה שלי', 'כל אחד רואה רק את מה שעליו: חריגים, משימות ואשרור יומי. כל פעולה אפשר לבטל מיד בהודעה שמופיעה בתחתית המסך.'],
+  ['כל הפריטים ודף הפריט', 'הטבלה לקריאה בלבד, עם מיון, סינון ובחירת עמודות. עריכה נעשית בדף הפריט או בעריכה מהירה, כדי שלא יקרו שינויים בטעות.'],
+  ['תיאומים ולוח זמנים', 'מי מאשר, מי מתנגד ומי לא הגיב, ואילו מחלוקות מחכות להכרעה. לוח הזמנים מציג אבני דרך מול המועד המקורי, היום ותאריך ההנחה.'],
+  ['מדידת אפקטיביות', 'לפני תזכיר: שער מדידה 1 — מטרה, מדד מוצע, כלי או יעד, מקור נתונים ואחראי. לפני ההנחה: שער 2 — כרטיס מדידה מלא. אחרי התחילה: תצפיות ב-12, 24 ו-36 חודשים, ואבחנה בין בעיית יישום לבעיית לוגיקה.'],
+  ['אשף כרטיס המדידה', 'שבעה שלבים לפי תפיסת המדידה של יחידת ה-CDO: זיהוי, לוגיקת התערבות, סט מדדים (מכלי ליעד), מידתיות, תוכנית ניטור, הבטחת איכות והחזר השקעה. התוצאה: כרטיס להדפסה ו-JSON למערכת מדדין.'],
+];
+
+export default function Guide() {
+  const { log } = useStore();
+  return (
+    <>
+      <PageHead eyebrow="עזרה" title="סרטון ומדריך" lede="שלוש דקות על המערכת, ואחריהן התמלול המלא בפרקים. הכתוביות בעברית מופעלות כברירת מחדל." />
+      <div className="grid c2">
+        <Card title="סרטון ההדרכה"><TutorialVideo onPlay={() => log('guide', 'video_play')} /></Card>
+        <Card title="פרקי הסרטון (תמלול)">
+          <ol style={{ paddingInlineStart: 20, margin: 0 }}>
+            {CHAPTERS.map(([h, p]) => <li key={h} style={{ marginBottom: 10 }}><b>{h}.</b> {p}</li>)}
+          </ol>
+        </Card>
+      </div>
+      <Card title="שלושה עקרונות">
+        <ul className="list">
+          <li><Icon name="check" /><div className="grow"><b>מחושב, לא מנוחש.</b> כל מספר במערכת מחושב מהנתונים בכלל קבוע שמופיע ב<a href="#/metrics">מילון המדדים</a>. הצעות של מנוע ה-AI נכנסות רק אחרי אישור של אדם.</div></li>
+          <li><Icon name="check" /><div className="grow"><b>מדידת הכלי מול מדידת היעד.</b> <span><Term k="tool">מדדי כלי</Term> שואלים אם החוק יושם; <Term k="goal">מדדי יעד</Term> שואלים אם המטרה הושגה. צריך את שניהם.</span></div></li>
+          <li><Icon name="check" /><div className="grow"><b>ערך חסר מסומן, לא מומצא.</b> ערך בסיס שלא נמדד מסומן "יש למדוד". ערך מיובא שומר את הערך המקורי ואת המקור, ותאריך חשוד מסומן ולא מתוקן.</div></li>
+        </ul>
+      </Card>
+    </>
+  );
+}
