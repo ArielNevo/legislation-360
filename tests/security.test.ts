@@ -102,7 +102,7 @@ describe('F6 undo limits', () => {
   it('refuses oversized lists and other people\'s changes', () => {
     const w = world();
     expect(() => w.repo.undo(Array.from({ length: UNDO_MAX_IDS + 1 }, (_, i) => `aud_${i}`), w.ref)).toThrow();
-    w.repo.update('legislative_items', w.item.id, { notes: 'x' } as never, w.item.version, w.lead);
+    w.repo.update('legislative_items', w.item.id, { title: 'x' } as never, w.item.version, w.lead);
     const ids = w.repo.lastAuditIds();
     expect(() => w.repo.undo(ids, w.ref)).toThrow(/הרשאה/);
     w.repo.undo(ids, w.lead);
@@ -112,7 +112,7 @@ describe('F6 undo limits', () => {
 describe('F7 provenance on update', () => {
   it('origin changes only on the import path', () => {
     const w = world();
-    expect(() => w.repo.update('legislative_items', w.item.id, { notes: 'x', origin: { notes: { source: 'fake', row: 1 } } } as never, w.item.version, w.lead)).toThrow(/הרשאה/);
+    expect(() => w.repo.update('legislative_items', w.item.id, { title: 'y', origin: { title: { source: 'fake', row: 1 } } } as never, w.item.version, w.lead)).toThrow(/הרשאה/);
   });
 });
 
@@ -132,7 +132,7 @@ describe('F4 shape checks at the server boundary', () => {
     expect(upd({ title: { x: 1 } })).toMatchObject({ ok: false, error: { type: 'bad_request' } });
     expect(upd({ title: ['a'] })).toMatchObject({ ok: false, error: { type: 'bad_request' } });
     expect(upd({ __proto__x: 1 })).toMatchObject({ ok: false, error: { type: 'bad_request' } });
-    expect(upd({ notes: 'x'.repeat(20001) })).toMatchObject({ ok: false, error: { type: 'bad_request' } });
+    expect(upd({ title: 'x'.repeat(20001) })).toMatchObject({ ok: false, error: { type: 'bad_request' } });
     expect(upd({ pages_total: Infinity })).toMatchObject({ ok: false });
     expect(s.call({ kind: 'create', table: 'tasks', data: [] as never }, 'lead@example.test')).toMatchObject({ ok: false, error: { type: 'bad_request' } });
   });
@@ -161,5 +161,49 @@ describe('F8 CSV export', () => {
   it('quotes CR, LF, quotes and commas, and neutralises formulas', () => {
     expect(toCSV([['a\rb']])).toBe('"a\rb"');
     expect(toCSV([['=1+1', 'x,y', 'say "hi"']])).toBe(`'=1+1,"x,y","say ""hi"""`);
+  });
+});
+
+describe('verifier round 2', () => {
+  it('F4: no number-for-string, and nested values keep their shape', () => {
+    const s = srv();
+    const t = buildSeed();
+    const card = t.measurement_cards[0];
+    const upd = (patch: Record<string, unknown>) => s.call({ kind: 'update', table: 'legislative_items', id: s.item.id, patch, expectedVersion: s.item.version }, 'ref@example.test');
+    expect(upd({ title: 12345 })).toMatchObject({ ok: false, error: { type: 'bad_request' } });
+    const cu = (patch: Record<string, unknown>) => s.call({ kind: 'update', table: 'measurement_cards', id: card.id, patch, expectedVersion: card.version }, 'admin@example.test');
+    expect(cu({ identification: { title: { a: 1 } } })).toMatchObject({ ok: false, error: { type: 'bad_request' } });
+    expect(cu({ problem_numbers: [1, 2, 3] })).toMatchObject({ ok: false, error: { type: 'bad_request' } });
+    expect(cu({ chain: { ...card.chain, inputs: 5 } })).toMatchObject({ ok: false, error: { type: 'bad_request' } });
+    expect(cu({ problem_numbers: ['א', 'ב', 'ג'] }).ok).toBe(true);
+  });
+  it('a row cannot be created hidden or with system fields', () => {
+    const w = world();
+    expect(() => w.repo.create('tasks', { item_id: w.item.id, title: 'x', owner_id: w.ref.id, due: DEMO_TODAY, status: 'open', source: 'manual', deleted_at: 'x' } as never, w.lead)).toThrow(/הרשאה/);
+    expect(() => w.repo.create('tasks', { item_id: w.item.id, title: 'x', owner_id: w.ref.id, due: DEMO_TODAY, status: 'open', source: 'manual', version: 9 } as never, w.lead)).toThrow(/הרשאה/);
+  });
+  it('undo of your own import (with provenance) works', () => {
+    const w = world();
+    w.repo.update('legislative_items', w.item.id, { title: 'מיובא', origin: { ...(w.item.origin ?? {}), title: { source: 'file.csv', row: 2 } } } as never, w.item.version, w.lead, 'import');
+    w.repo.undo(w.repo.lastAuditIds(), w.lead);
+    expect(w.repo.get('legislative_items', w.item.id)?.title).toBe(w.item.title);
+  });
+  it('a malformed card does not crash the checklist', async () => {
+    const { cardChecklist } = await import('../src/core/measurement');
+    const bad = { identification: { title: { a: 1 } }, problem_numbers: [1, 2, 3], goals: null, chain: { inputs: 5 }, assumptions: 'x', proportionality: null, monitoring: {}, roi: {} };
+    expect(() => cardChecklist(bad as never, [])).not.toThrow();
+  });
+});
+
+describe('shape check keeps legitimate values', () => {
+  it('a baseline may be a number or the explicit "missing" state, both ways', () => {
+    const s = srv();
+    const t = buildSeed();
+    const ind = t.indicators.find((i) => typeof i.baseline === 'number')!;
+    const r1 = s.call({ kind: 'update', table: 'indicators', id: ind.id, patch: { baseline: { missing: 'not_done' } }, expectedVersion: ind.version }, 'admin@example.test');
+    expect(r1.ok).toBe(true);
+    const r2 = s.call({ kind: 'update', table: 'indicators', id: ind.id, patch: { baseline: 42 }, expectedVersion: ind.version + 1 }, 'admin@example.test');
+    expect(r2.ok).toBe(true);
+    expect(s.call({ kind: 'update', table: 'indicators', id: ind.id, patch: { baseline: { missing: 'x', evil: 1 } }, expectedVersion: ind.version + 2 }, 'admin@example.test').ok).toBe(false);
   });
 });

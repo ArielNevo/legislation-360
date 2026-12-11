@@ -105,7 +105,7 @@ export class MemoryRepository implements Repository {
     // SEC (F3): deleted_at is set only by softDelete (privileged) or by undo of the actor's own creation — never by a patch.
     if ('deleted_at' in p && via !== 'undo' && via !== 'delete') throw new PermissionError(actor.role, table, 'deleted_at');
     // SEC (F7): provenance changes only on the import path, as on create.
-    if ('origin' in p && via !== 'import') throw new PermissionError(actor.role, table, 'origin');
+    if ('origin' in p && via !== 'import' && via !== 'undo') throw new PermissionError(actor.role, table, 'origin');
     // Permission before version: an unauthorised caller gets 403, never the current row version (409).
     const ctx0 = ctxFromTables(this.data);
     for (const f of Object.keys(p)) if (!SYSTEM_FIELDS.has(f) && !canWrite(actor, table, f, row as unknown as Record<string, unknown>, p[f], ctx0)) throw new PermissionError(actor.role, table, f);
@@ -140,6 +140,8 @@ export class MemoryRepository implements Repository {
     // reference it in the same session stay linked; otherwise the repository assigns one.
     const wanted = (data as { id?: unknown }).id;
     const id = typeof wanted === 'string' && ID_RE.test(wanted) && !(this.data[table] as Row[]).some((r) => r.id === wanted) ? wanted : newId(table.replace(/_/g, '').slice(0, 3)); // 'ai_suggestions' → 'ais_…' (matches ID_RE)
+    // SEC (verifier): system fields are never client-supplied on create (a row cannot be born hidden or pre-versioned).
+    for (const f of ['version', 'created_at', 'updated_at', 'deleted_at']) if ((data as Record<string, unknown>)[f] !== undefined) throw new PermissionError(actor.role, table, f);
     // Provenance on a new row is accepted only from the import and suggestion paths (N3).
     if ((data as { origin?: unknown }).origin !== undefined && via !== 'import') throw new PermissionError(actor.role, table, 'origin');
     const row = { ...data, id, version: 1, created_at: at, updated_at: at } as unknown as RowOf<T>;

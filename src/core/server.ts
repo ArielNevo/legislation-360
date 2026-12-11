@@ -35,6 +35,9 @@ export const MAX_STRING = 20000;
 const FIELD_RE = /^[a-z][a-z0-9_]{0,40}$/;
 /** Fields whose value is an object by design. Everything else is a primitive or an array of primitives. */
 const OBJECT_FIELDS = new Set(['origin', 'target_dates', 'benchmark', 'thresholds', 'identification', 'chain', 'proportionality', 'monitoring', 'roi', 'payload', 'decisions']);
+/** Fields that legitimately hold either a number or a text state (e.g. baseline: number | "יש למדוד"). */
+const MIXED_FIELDS = new Set(['baseline']);
+const isMissingState = (v: unknown) => !!v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length === 1 && ['unknown', 'not_relevant', 'not_done'].includes((v as { missing?: unknown }).missing as string);
 const kind = (v: unknown) => (v === null ? 'null' : Array.isArray(v) ? 'array' : typeof v);
 const deepSize = (v: unknown) => { try { return JSON.stringify(v)?.length ?? 0; } catch { return Infinity; } };
 
@@ -50,15 +53,49 @@ export function shapeProblems(table: TableName, obj: Record<string, unknown>, da
   for (const [k, v] of Object.entries(obj)) {
     if (!FIELD_RE.test(k)) return `שם שדה לא תקין: ${k.slice(0, 40)}`;
     if (v === undefined || v === null) continue;
+    // The explicit "missing" state (Maybe<T>: unknown / not relevant / יש למדוד) is valid wherever a value is.
+    if (isMissingState(v)) continue;
     const kv = kind(v);
     if (typeof v === 'string' && v.length > MAX_STRING) return `ערך ארוך מדי בשדה ${k}`;
     if (typeof v === 'number' && !Number.isFinite(v)) return `מספר לא תקין בשדה ${k}`;
     if (kv === 'object' && !OBJECT_FIELDS.has(k)) return `ערך לא תקין בשדה ${k}`;
     if (kv === 'array' && !OBJECT_FIELDS.has(k) && (v as unknown[]).some((x) => x !== null && typeof x === 'object')) return `ערך לא תקין בשדה ${k}`;
     const seen = rows.find((r) => r[k] !== undefined && r[k] !== null)?.[k];
-    if (seen !== undefined && kind(seen) !== kv && !(kv === 'string' && typeof seen === 'number') && !(kv === 'number' && typeof seen === 'string')) return `סוג ערך לא תקין בשדה ${k}`;
+    if (seen !== undefined) { const why = deepMismatch(v, seen, MIXED_FIELDS.has(k)); if (why !== null) return `סוג ערך לא תקין בשדה ${k}${why}`; }
+    else if (kv === 'object' || kv === 'array') { if (!primitiveLeaves(v, 3)) return `ערך לא תקין בשדה ${k}`; }
   }
   return null;
+}
+
+/**
+ * SEC (F4, verifier round 2): the new value must have the same JSON shape as the value the field already
+ * has elsewhere in the table — recursively: object keys that exist in the reference keep their kind, array
+ * elements match the reference's elements. A title stays a string; identification.title stays a string.
+ */
+function deepMismatch(v: unknown, ref: unknown, mixed = false, depth = 0): string | null {
+  if (v === null || v === undefined || ref === null || ref === undefined || isMissingState(v) || isMissingState(ref)) return null;
+  const a = kind(v), b = kind(ref);
+  if (a !== b && !(mixed && (a === 'string' || a === 'number') && (b === 'string' || b === 'number'))) return '';
+  if (depth > 4) return '';
+  if (a === 'array') {
+    const sample = (ref as unknown[]).find((x) => x !== null && x !== undefined);
+    if (sample === undefined) return primitiveLeaves(v, 3) ? null : '';
+    for (const x of v as unknown[]) { const w = deepMismatch(x, sample, false, depth + 1); if (w !== null) return w; }
+  } else if (a === 'object') {
+    const r = ref as Record<string, unknown>;
+    for (const [k, x] of Object.entries(v as Record<string, unknown>)) {
+      if (!FIELD_RE.test(k) && !/^[a-z0-9_]{1,40}$/i.test(k)) return '';
+      const w = k in r ? deepMismatch(x, r[k], MIXED_FIELDS.has(k), depth + 1) : primitiveLeaves(x, 2) ? null : '';
+      if (w !== null) return w ? w : `.${k}`;
+    }
+  }
+  return null;
+}
+/** Only primitives (or nested arrays/objects of primitives up to `depth`). */
+function primitiveLeaves(v: unknown, depth: number): boolean {
+  if (v === null || ['string', 'number', 'boolean'].includes(typeof v)) return typeof v !== 'number' || Number.isFinite(v as number);
+  if (depth <= 0 || typeof v !== 'object') return false;
+  return Object.values(v as object).every((x) => primitiveLeaves(x, depth - 1));
 }
 
 const bad = (message: string): OpResult => ({ ok: false, error: { type: 'bad_request', message } });

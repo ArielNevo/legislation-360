@@ -67,7 +67,7 @@ export function Items() {
   const col = COLS.find((c) => c.key === sort.key) ?? COLS[0];
   const sorted = [...rows].sort((a, b) => {
     const va = col.get(a), vb = col.get(b);
-    return (va < vb ? -1 : va > vb ? 1 : 0) * sort.dir || a.title.localeCompare(b.title);
+    return (va < vb ? -1 : va > vb ? 1 : 0) * sort.dir || String(a.title ?? '').localeCompare(String(b.title ?? ''));
   });
   // keep signs right after their parent when the parent is in the list
   const ordered: LegislativeItem[] = [];

@@ -65,4 +65,5 @@ function sheetStore_() {
 
 var CHUNK_PREFIX = 'j:';
 function chunks_(s, n) { var out = []; for (var i = 0; i < s.length; i += n) out.push(CHUNK_PREFIX + s.slice(i, i + n)); return out.length ? out : [CHUNK_PREFIX]; }
-function unchunk_(c) { c = String(c); return c.indexOf(CHUNK_PREFIX) === 0 ? c.slice(CHUNK_PREFIX.length) : c === '' ? '' : (function () { throw new Error('תא לא תקין בגיליון הנתונים'); })(); }
+// A sheet written before the prefix existed is read once as-is (logged) and rewritten with the prefix on the next save.
+function unchunk_(c) { c = String(c); if (c.indexOf(CHUNK_PREFIX) === 0) return c.slice(CHUNK_PREFIX.length); if (c !== '') Logger.log('legacy unprefixed db cell — will be rewritten on next save'); return c; }

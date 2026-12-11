@@ -55,24 +55,28 @@ export function roi(card: Pick<MeasurementCard, 'roi'>) {
 
 /** Completeness checklist for a card (parts A–G + indicators). */
 export function cardChecklist(card: MeasurementCard, inds: Indicator[]) {
+  // Defensive: one malformed stored card must not break the page for everyone (SEC F4).
+  const tx = (v: unknown) => (typeof v === 'string' ? v : v === null || v === undefined ? '' : String(v)).trim();
+  const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
+  const obj = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
   const core = inds.filter((i) => i.core), supp = inds.filter((i) => !i.core);
   const axes = new Set(inds.map((i) => axisOf(i.type)));
   const levels = new Set(inds.map((i) => i.type));
   return [
-    { ok: !!card.identification.title?.trim() && !!card.identification.ministry?.trim(), label: 'חלק א: זיהוי הפעילות (כותרת ומשרד אחראי לפחות)' },
-    { ok: card.problem_numbers.filter((n) => n.trim()).length >= 3, label: 'חלק ב: הצהרת בעיה עם 3 נתונים מספריים לפחות' },
-    { ok: card.goals.filter((g) => g.trim()).length >= 1, label: 'חלק ב: מטרה אחת לפחות' },
-    { ok: Object.values(card.chain).every((v) => v.trim()), label: 'חלק ב: שרשרת האפקט מלאה (תשומות → השפעה)' },
-    { ok: card.assumptions.filter((a) => a.trim()).length >= 3 && card.assumptions.length <= 5, label: 'חלק ב: 3–5 הנחות סיבתיות ("אם… אז… ←…")' },
-    { ok: card.assumptions.some((a) => /אם .*לא|ייתכן|עלול|שלילי/.test(a)), label: 'חלק ב: הנחה שלילית אחת לפחות' },
+    { ok: !!tx(obj(card.identification).title) && !!tx(obj(card.identification).ministry), label: 'חלק א: זיהוי הפעילות (כותרת ומשרד אחראי לפחות)' },
+    { ok: arr(card.problem_numbers).filter((n) => tx(n)).length >= 3, label: 'חלק ב: הצהרת בעיה עם 3 נתונים מספריים לפחות' },
+    { ok: arr(card.goals).filter((g) => tx(g)).length >= 1, label: 'חלק ב: מטרה אחת לפחות' },
+    { ok: Object.values(obj(card.chain)).every((v) => tx(v)), label: 'חלק ב: שרשרת האפקט מלאה (תשומות → השפעה)' },
+    { ok: arr(card.assumptions).filter((a) => tx(a)).length >= 3 && arr(card.assumptions).length <= 5, label: 'חלק ב: 3–5 הנחות סיבתיות ("אם… אז… ←…")' },
+    { ok: arr(card.assumptions).some((a) => /אם .*לא|ייתכן|עלול|שלילי/.test(tx(a))), label: 'חלק ב: הנחה שלילית אחת לפחות' },
     { ok: axes.has('tool') && axes.has('goal'), label: 'חלק ג: גם מדידת כלי וגם מדידת יעד' },
     { ok: INDICATOR_ORDER.slice(0, 5).filter((t) => levels.has(t)).length >= 3, label: 'חלק ג: כיסוי רחב של שרשרת האפקט (3 רמות לפחות)' },
     { ok: inds.length > 0 && inds.length <= 10 && core.length <= 5 && supp.length <= 5, label: 'חלק ג: עד 10 מדדים — עד 5 ליבה ועד 5 משלימים' },
     { ok: inds.length > 0 && inds.every((i) => indicatorProblems(i).length === 0), label: 'חלק ג: כרטיס 20 שדות מלא לכל מדד (כולל מגבלות)' },
-    { ok: core.every((i) => i.balancing_indicator.trim()), label: 'חלק ו: מדד מאזן (Goodhart) לכל מדד ליבה' },
-    { ok: Object.keys(card.proportionality).length >= 6, label: 'חלק ד: סיווג מידתיות בששת הקריטריונים' },
-    { ok: !!card.monitoring.evaluator.trim() && !!card.monitoring.counterfactual, label: 'חלק ה: גוף מעריך ושיטת השוואה (counterfactual)' },
-    { ok: card.roi.costs.length > 0, label: 'חלק ז: רכיבי עלות לניתוח ROI (הנחה; יש לאמת)' },
+    { ok: core.every((i) => tx(i.balancing_indicator)), label: 'חלק ו: מדד מאזן (Goodhart) לכל מדד ליבה' },
+    { ok: Object.keys(obj(card.proportionality)).length >= 6, label: 'חלק ד: סיווג מידתיות בששת הקריטריונים' },
+    { ok: !!tx(obj(card.monitoring).evaluator) && !!obj(card.monitoring).counterfactual, label: 'חלק ה: גוף מעריך ושיטת השוואה (counterfactual)' },
+    { ok: arr(obj(card.roi).costs).length > 0, label: 'חלק ז: רכיבי עלות לניתוח ROI (הנחה; יש לאמת)' },
   ];
 }
 

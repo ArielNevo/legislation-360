@@ -78,7 +78,7 @@ const DOMAIN_WORDS: Record<string, string[]> = {
 
 /** Indicator proposals for an item: universal set, plus domain templates that match its title. Ordered tool → goal. */
 export function proposeIndicators(item: Pick<LegislativeItem, 'title' | 'id'>, existing: Pick<Indicator, 'name'>[] = []): Draft[] {
-  const hits = Object.entries(DOMAIN_WORDS).filter(([, ws]) => ws.some((w) => item.title.includes(w))).map(([d]) => d);
+  const hits = Object.entries(DOMAIN_WORDS).filter(([, ws]) => ws.some((w) => String(item.title ?? '').includes(w))).map(([d]) => d);
   const pick = (tpl: IndicatorTemplate) => !tpl.domains || tpl.domains.some((d) => hits.includes(d));
   const order = ['input', 'process', 'output', 'outcome', 'impact', 'efficiency'];
   return UNIVERSAL_INDICATORS.filter(pick)

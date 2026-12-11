@@ -32,6 +32,8 @@ export function googleKeys(fetchImpl: typeof fetch = fetch): KeySource & { refre
 }
 
 /** Returns the verified e-mail, or null if the token is missing, malformed, forged, expired or for another audience. */
+let lastRefresh = 0;
+
 export async function verifyIapJwt(token: string | undefined, audience: string, keys: KeySource, nowS = Math.floor(Date.now() / 1000)): Promise<string | null> {
   if (!token || !audience) return null;
   const parts = token.split('.');
@@ -43,7 +45,8 @@ export async function verifyIapJwt(token: string | undefined, audience: string, 
   } catch { return null; }
   if (header.alg !== 'ES256' || !header.kid) return null; // no "none", no algorithm confusion
   let jwk = (await keys()).keys.find((k) => k.kid === header.kid);
-  if (!jwk && 'refresh' in keys) { (keys as { refresh: () => void }).refresh(); jwk = (await keys()).keys.find((k) => k.kid === header.kid); }
+  // An unknown kid triggers at most one key refetch per minute (no refetch storm from forged tokens).
+  if (!jwk && 'refresh' in keys && Date.now() - lastRefresh > 60_000) { lastRefresh = Date.now(); (keys as { refresh: () => void }).refresh(); jwk = (await keys()).keys.find((k) => k.kid === header.kid); }
   if (!jwk) return null;
   let key: KeyObject;
   try { key = createPublicKey({ key: jwk, format: 'jwk' }); } catch { return null; }
