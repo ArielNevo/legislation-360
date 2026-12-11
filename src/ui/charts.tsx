@@ -2,7 +2,7 @@
 // tooltips, a legend that uses line style as well as colour, and a data table fallback.
 import { useId, useState, type ReactNode } from 'react';
 import { isMissing, type Indicator, type IndicatorTarget, type Observation } from '../core/types';
-import { targetsFor } from '../core/rules';
+import { measurementYear, targetsFor } from '../core/rules';
 import { fmtNum } from './kit';
 
 export interface Series { label: string; color: string; values: (number | undefined)[]; dash?: string; width?: number; dots?: boolean; pointLabels?: 'above' | 'below' }
@@ -113,7 +113,7 @@ export function ScenarioChart({ ind, targets, obs = [], commencement }: { ind: I
   const finalTarget = tg.at(-1)?.target;
   const actual: (number | undefined)[] = [base, undefined, undefined, undefined, undefined];
   if (commencement) for (const o of obs.filter((o) => o.indicator_id === ind.id && !o.deleted_at)) {
-    const y = Math.max(1, Math.min(4, Math.round((Date.parse(o.date) - Date.parse(commencement)) / (365.25 * 864e5))));
+    const y = measurementYear(commencement, o.date); // same year mapping as the diagnosis
     actual[y] = o.value;
   }
   const hasActual = actual.slice(1).some((v) => v !== undefined);

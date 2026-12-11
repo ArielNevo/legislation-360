@@ -1,6 +1,6 @@
 import type { AuditEntry, Origin, Person, Role, Row, TableName, Tables } from './types';
 import { TABLE_NAMES } from './types';
-import { canCreate, canWrite, ctxFromTables } from './permissions';
+import { canCreate, canWrite, ctxFromTables, ROLE_LABELS } from './permissions';
 import { ValidationError, validateWrite } from './validation';
 
 export class ConflictError extends Error {
@@ -9,8 +9,10 @@ export class ConflictError extends Error {
   }
 }
 export class PermissionError extends Error {
+  detail: string;
   constructor(role: Role, table: string, field: string) {
-    super(`אין הרשאה לתפקיד "${role}" לערוך ${table}.${field}`);
+    super(`אין לתפקיד "${ROLE_LABELS[role] ?? role}" הרשאה לבצע את השינוי הזה`);
+    this.detail = `${table}.${field}`; // technical detail for logs, not shown in the UI
   }
 }
 export { ValidationError };
@@ -94,8 +96,11 @@ export class MemoryRepository implements Repository {
     const idx = rows.findIndex((r) => r.id === id && !r.deleted_at);
     if (idx < 0) throw new Error(`לא נמצאה רשומה ${id}`);
     const row = rows[idx];
-    if (row.version !== expectedVersion) throw new ConflictError(row.version, expectedVersion);
     const p = patch as Record<string, unknown>;
+    // Permission before version: an unauthorised caller gets 403, never the current row version (409).
+    const ctx0 = ctxFromTables(this.data);
+    for (const f of Object.keys(p)) if (!SYSTEM_FIELDS.has(f) && !canWrite(actor, table, f, row as unknown as Record<string, unknown>, p[f], ctx0)) throw new PermissionError(actor.role, table, f);
+    if (row.version !== expectedVersion) throw new ConflictError(row.version, expectedVersion);
     const changed = Object.keys(p).filter((f) => JSON.stringify((row as unknown as Record<string, unknown>)[f]) !== JSON.stringify(p[f]));
     if (!changed.length) return row;
     const next = { ...row, ...patch } as RowOf<T>;

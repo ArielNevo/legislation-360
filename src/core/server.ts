@@ -33,7 +33,8 @@ const bad = (message: string): OpResult => ({ ok: false, error: { type: 'bad_req
 /** Identity mapping: the runtime's verified identity (e-mail) → a person row. Kept outside the demo seed (no e-mails in code). */
 export function resolveActor(data: Tables, identity: string | null | undefined, directory: Record<string, string>): Person | null {
   if (!identity) return null;
-  const pid = directory[identity.trim().toLowerCase()];
+  const id = identity.trim().toLowerCase();
+  const pid = directory[id] ?? Object.entries(directory).find(([k]) => k.trim().toLowerCase() === id)?.[1];
   const p = pid ? data.people.find((x) => x.id === pid && !x.deleted_at && x.active !== false) : undefined;
   // The ministry viewer stays closed (spec): no access until a separate approval.
   return p && p.role !== 'ministry_viewer' ? p : null;

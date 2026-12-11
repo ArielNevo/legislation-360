@@ -21,7 +21,7 @@ const PROD = process.env.NODE_ENV === 'production';
 const STATIC_DIR = resolve(process.env.STATIC_DIR ?? 'dist');
 const DATA_FILE = resolve(process.env.DATA_FILE ?? 'data/l360.json');
 // e-mail → person id. Lives outside the repository (mounted secret / env), never in code.
-const DIRECTORY: Record<string, string> = JSON.parse(process.env.USER_DIRECTORY ?? '{}');
+const DIRECTORY: Record<string, string> = Object.fromEntries(Object.entries(JSON.parse(process.env.USER_DIRECTORY ?? '{}') as Record<string, string>).map(([k, v]) => [k.trim().toLowerCase(), v]));
 /** Business "today": APP_TODAY if pinned; in production the real date in Israel; otherwise the demo date. Evaluated per request. */
 const today = () => process.env.APP_TODAY ?? (PROD ? new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jerusalem' }) : DEMO_TODAY);
 const MAX_BODY = 1_000_000;
@@ -31,7 +31,7 @@ export function fileStore(path: string): Store {
   return {
     load() {
       if (!existsSync(path)) {
-        if (process.env.ALLOW_SEED !== '1') throw new Error(`אין קובץ נתונים ב-${path}`);
+        if (process.env.ALLOW_SEED !== '1' || PROD) throw new Error(`אין קובץ נתונים ב-${path}`); // never seed demo data in production
         return { data: buildSeed(), audit: [] };
       }
       return JSON.parse(readFileSync(path, 'utf8')) as { data: Tables; audit: AuditEntry[] };

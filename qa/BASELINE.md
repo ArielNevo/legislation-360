@@ -26,4 +26,4 @@
 Screenshots: `qa/evidence/before/` (1440 px and 390 px, every route).
 
 ## Findings from the independent baseline audit
-See `qa/ISSUES.json` for the full list with severity, evidence and resolution.
+See `qa/ISSUES.json` / `qa/ISSUE_BACKLOG.csv` for the full list with severity, evidence and resolution, `qa/REMEDIATION_PLAN.md` for what is still open, `qa/RELEASE_CHECKLIST.md` and `qa/RELEASE_DECISION.he.md` for the release decision.

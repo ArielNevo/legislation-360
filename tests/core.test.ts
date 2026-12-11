@@ -270,3 +270,20 @@ describe('review fixes M5, M7', () => {
     expect(computeAll(t, DEMO_TODAY).approver_blocks.value).toBe(approverBlockedIds(t).length);
   });
 });
+
+describe('review fixes L1, L4, L6', () => {
+  it('L1: impossible dates are rejected, not shifted', async () => {
+    const { parseDate } = await import('../src/core/importer');
+    expect(parseDate('31.02.2026')).toBeUndefined();
+    expect(parseDate('2026-02-31')).toBeUndefined();
+    expect(parseDate('28.02.2026')).toBe('2026-02-28');
+  });
+  it('L4: CSV export neutralises formulas', async () => {
+    const { toCSV } = await import('../src/ui/kit');
+    expect(toCSV([['=1+1', '@x', 'ok', 5]])).toBe("'=1+1,'@x,ok,5");
+  });
+  it('L6: an unauthorised stale write gets a permission error, not a conflict', () => {
+    const { repo, person } = setup();
+    expect(() => repo.update('legislative_items', 'it01', { title: 'x' }, 999, person('management'))).toThrow(PermissionError);
+  });
+});

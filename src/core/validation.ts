@@ -11,7 +11,8 @@ export class ValidationError extends Error {
 }
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
-const isIsoDate = (s: unknown) => typeof s === 'string' && ISO.test(s) && !Number.isNaN(Date.parse(s));
+/** Real calendar date only: the y/m/d must survive a round trip (2026-02-31 is rejected). */
+export const isIsoDate = (s: unknown) => typeof s === 'string' && ISO.test(s) && new Date(`${s}T00:00:00Z`).toISOString().slice(0, 10) === s;
 
 /** Allowed gate transitions. Approved is final except for an admin re-open with a reason. */
 export const GATE_TRANSITIONS: Record<GateState, GateState[]> = {

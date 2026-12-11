@@ -35,13 +35,15 @@ export function parseDelimited(text: string): string[][] {
 export function parseDate(s: string): string | undefined {
   const t = s.trim();
   let m = t.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  if (m) return t;
+  if (m) return realDate(t);
   m = t.match(/^(\d{1,2})[./](\d{1,2})[./](\d{2,4})$/);
   if (!m) return undefined;
   const y = m[3].length === 2 ? `20${m[3]}` : m[3];
   const iso = `${y}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
-  return Number.isNaN(Date.parse(iso)) ? undefined : iso;
+  return realDate(iso);
 }
+/** Impossible dates (31.02) are not "fixed" into another day: they are rejected and the row is flagged. */
+const realDate = (iso: string) => { const d = new Date(`${iso}T00:00:00Z`); return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === iso ? iso : undefined; };
 
 export function stage(text: string, fileName: string, batch: string, ctx: { items: LegislativeItem[]; people: Person[]; cycleYears: number[] }): { mapping: ReturnType<typeof mapColumns>; rows: StagedRow[] } {
   const [header, ...body] = parseDelimited(text);

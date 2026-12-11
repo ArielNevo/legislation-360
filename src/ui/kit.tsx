@@ -191,4 +191,5 @@ export function downloadFile(name: string, content: string, type = 'text/csv;cha
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 export const toCSV = (rows: (string | number | undefined)[][]) =>
-  rows.map((r) => r.map((c) => { const s = String(c ?? ''); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; }).join(',')).join('\n');
+  // Formula-injection guard: a text cell starting with = + - @ (or tab / CR) is prefixed with ' so spreadsheets show it as text.
+  rows.map((r) => r.map((c) => { const raw = String(c ?? ''); const s = typeof c === 'string' && /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw; return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; }).join(',')).join('\n');

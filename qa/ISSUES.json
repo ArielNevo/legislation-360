@@ -1,0 +1,195 @@
+{
+ "generated": "2026-12-11",
+ "source": "qa/INDEPENDENT_REVIEW.md + baseline audit",
+ "issues": [
+  {
+   "id": "H1",
+   "severity": "high",
+   "area": "security",
+   "title": "שינוי origin בלבד עקף בדיקת הרשאה ויומן",
+   "files": "src/core/repository.ts",
+   "status": "fixed",
+   "resolution": "origin משתנה רק יחד עם השדה שהוא מתאר, נבדק ונרשם ביומן; בדיקה: tests/core.test.ts 'H1'"
+  },
+  {
+   "id": "H2",
+   "severity": "high",
+   "area": "security",
+   "title": "יצירת רשומה דילגה על כללי הרשאה (שער מאושר, פריט/משימה של אחר)",
+   "files": "src/core/permissions.ts, src/core/repository.ts",
+   "status": "fixed",
+   "resolution": "canCreate + בדיקה שדה-שדה ביצירה; בדיקה 'H2'"
+  },
+  {
+   "id": "H3",
+   "severity": "high",
+   "area": "data-integrity",
+   "title": "מזהה מצד הלקוח הוחלף ויצר רשומות יתומות בסנכרון",
+   "files": "src/core/repository.ts, src/core/remote.ts",
+   "status": "fixed",
+   "resolution": "מזהה תקין ופנוי נשמר; remote שולח את המזהה; בדיקה 'H3'"
+  },
+  {
+   "id": "M1",
+   "severity": "medium",
+   "area": "rules",
+   "title": "שעון המערכת בחותמות זמן; 'מאז' של חריג התאפס בכל עריכה; שרתים על תאריך הדגמה",
+   "files": "src/core/rules.ts, server/http/main.ts, gas/src/Code.js",
+   "status": "fixed",
+   "resolution": "חותמות מעוגנות ל'היום' של האפליקציה; since=created_at; בייצור התאריך האמיתי בישראל"
+  },
+  {
+   "id": "M2",
+   "severity": "medium",
+   "area": "ux",
+   "title": "ביטול חלקי: רק הכתיבה האחרונה בוטלה",
+   "files": "src/ui/store.tsx",
+   "status": "fixed",
+   "resolution": "useWrite אוסף את כל רשומות היומן שנוצרו בפעולה"
+  },
+  {
+   "id": "M3",
+   "severity": "medium",
+   "area": "measurement",
+   "title": "ערך בסיס הומצא (0 בייצוא, יעד שנה 1 בגרף, ספים נגזרים ונדרסים)",
+   "files": "src/core/measurement.ts, src/ui/measure.tsx, src/seed/seed.ts",
+   "status": "fixed",
+   "resolution": "ייצוא null+'יש למדוד'; ספים (שדה 13) נערכים ידנית; הצעה רק כשיש בסיס מדוד"
+  },
+  {
+   "id": "M4",
+   "severity": "medium",
+   "area": "measurement",
+   "title": "תקרת 10 מדדים / 5 ליבה רק בממשק",
+   "files": "src/core/validation.ts, src/config/measurement.ts",
+   "status": "fixed",
+   "resolution": "INDICATOR_LIMITS נאכף ב-validateWrite; בדיקה 'M4'"
+  },
+  {
+   "id": "M5",
+   "severity": "medium",
+   "area": "consistency",
+   "title": "פערי ספירה: חסימות 16 מול 17; פריטים 29 מול 28",
+   "files": "src/core/rules.ts, src/config/metrics.ts, src/ui/screens/Items.tsx",
+   "status": "fixed",
+   "resolution": "הגדרה אחת approverBlockedIds (17=17); הרשימה סופרת יחידות עבודה (28) ומציגה פרק מפוצל כשורת קיבוץ"
+  },
+  {
+   "id": "M6",
+   "severity": "medium",
+   "area": "ux",
+   "title": "תג אדום בניווט הוא ספירה גלובלית לכל משתמש",
+   "files": "src/ui/App.tsx, src/config/settings.ts",
+   "status": "fixed",
+   "resolution": "GLOBAL_VIEW_ROLES; לרפרנט/מבנה רק יחידות שלו"
+  },
+  {
+   "id": "M7",
+   "severity": "medium",
+   "area": "telemetry",
+   "title": "חציון זמן-לסגירה שבור (מפתחות שונים); קליקי drill-down לא נרשמו",
+   "files": "src/core/telemetry.ts, src/ui/screens/Dashboard.tsx",
+   "status": "fixed",
+   "resolution": "אותו מפתח kind:item; drilldown נרשם (יעד בלבד, בלי מזהים אישיים)"
+  },
+  {
+   "id": "L1",
+   "severity": "low",
+   "area": "import",
+   "title": "תאריכים בלתי אפשריים (31.02) התקבלו",
+   "files": "src/core/importer.ts, src/core/validation.ts",
+   "status": "fixed",
+   "resolution": "בדיקת round-trip; בדיקה 'L1'"
+  },
+  {
+   "id": "L2",
+   "severity": "low",
+   "area": "measurement",
+   "title": "מיפוי תצפית לשנה שונה בגרף (round) ובאבחנה (ceil)",
+   "files": "src/ui/charts.tsx",
+   "status": "fixed",
+   "resolution": "הגרף משתמש ב-measurementYear"
+  },
+  {
+   "id": "L3",
+   "severity": "low",
+   "area": "measurement",
+   "title": "ייצוא מדדין: y5 ליעד שנה 4, npv לא מהוון, irr=0",
+   "files": "src/core/measurement.ts",
+   "status": "open",
+   "resolution": "תלוי באישור פורמט מדדין (TODO: לאשר)"
+  },
+  {
+   "id": "L4",
+   "severity": "low",
+   "area": "security",
+   "title": "CSV ללא הגנת הזרקת נוסחאות",
+   "files": "src/ui/kit.tsx",
+   "status": "fixed",
+   "resolution": "תאים שמתחילים ב-= + - @ מקבלים '; בדיקה 'L4'"
+  },
+  {
+   "id": "L5",
+   "severity": "low",
+   "area": "ux",
+   "title": "שגיאת הרשאה הציגה קודים טכניים",
+   "files": "src/core/repository.ts",
+   "status": "fixed",
+   "resolution": "הודעה בעברית עם שם התפקיד; הפרט הטכני ב-detail"
+  },
+  {
+   "id": "L6",
+   "severity": "low",
+   "area": "security",
+   "title": "בדיקת גרסה לפני הרשאה (409 במקום 403)",
+   "files": "src/core/repository.ts",
+   "status": "fixed",
+   "resolution": "הרשאה קודם; בדיקה 'L6'"
+  },
+  {
+   "id": "L7",
+   "severity": "low",
+   "area": "security",
+   "title": "ALLOW_SEED אפשרי בייצור; מפתחות מדריך לא באותיות קטנות",
+   "files": "server/http/main.ts, src/core/server.ts",
+   "status": "fixed",
+   "resolution": "אין זריעה כש-NODE_ENV=production; מפתחות מנורמלים"
+  },
+  {
+   "id": "L8",
+   "severity": "low",
+   "area": "ux",
+   "title": "פערי UX מהבריף (סינון שלב/סוג, תצוגת חסומים, קיבוץ 'שלי', 'החלטה היום')",
+   "files": "src/ui/screens/*",
+   "status": "partial",
+   "resolution": "נוספו סינון שלב/סוג, 'חסומים', קיבוץ באיחור/היום/השבוע/בהמשך, אזהרות וימים פתוחים; קו קצב נדרש בגרף העמודים — פתוח"
+  },
+  {
+   "id": "L9",
+   "severity": "low",
+   "area": "docs",
+   "title": "מסמכי שחרור חסרים; README מגזים",
+   "files": "qa/*, README.md",
+   "status": "fixed",
+   "resolution": "ISSUES.json, ISSUE_BACKLOG.csv, REMEDIATION_PLAN.md, RELEASE_CHECKLIST.md, RELEASE_DECISION.he.md; README תוקן"
+  },
+  {
+   "id": "P1",
+   "severity": "high",
+   "area": "architecture",
+   "title": "אין זהות ושרת מאושרים לפיילוט/ייצור (IAP / Apps Script) — דורש אישור היקף נפרד",
+   "files": "server/, gas/",
+   "status": "open",
+   "resolution": "נבנה שלד בלבד; לפי הנחיה B: היקף נפרד באישור"
+  },
+  {
+   "id": "P2",
+   "severity": "medium",
+   "area": "process",
+   "title": "UAT אנושי לא בוצע",
+   "files": "-",
+   "status": "open",
+   "resolution": "נדרש אישור הבעלים לפני מיזוג ל-main"
+  }
+ ]
+}
