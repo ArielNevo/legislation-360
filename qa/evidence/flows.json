@@ -1,5 +1,5 @@
 {
- "at": "2026-12-11T22:36:57.434Z",
+ "at": "2026-12-13T20:08:44.446Z",
  "results": [
   {
    "name": "landing for \"מתכלל חוק ההסדרים\" → #/dashboard",
@@ -85,6 +85,61 @@
    "name": "header shows the demo date even when the clock says 2030",
    "ok": true,
    "detail": "11.12.2026"
+  },
+  {
+   "name": "Treasury lands on #/decisions",
+   "ok": true,
+   "detail": "/"
+  },
+  {
+   "name": "Treasury nav holds only decisions and help",
+   "ok": true,
+   "detail": "#/decisions,#/guide,#/glossary"
+  },
+  {
+   "name": "Treasury typing #/items sees the decisions screen instead",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "lead distributes a received decision with a referent",
+   "ok": true,
+   "detail": "נמצאת 0 ימים בשלב \"הופץ לרפרנט בייעוץ וחקיקה\". הצעד הבא: שליחת הערות לאוצר. באחר"
+  },
+  {
+   "name": "assigned referent sees \"comments sent to the Treasury\"",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "decision moves to \"awaiting the Treasury\"",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "another referent has no action on it",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "Treasury answer opens round 2 for the referent",
+   "ok": true,
+   "detail": "איפה ההחלטה עכשיוימים קלנדריים. על השלביםהתקבל מהאוצר1 ימיםהופץ לרפרנט בייעוץ וחקיקה3 ימים (עד היום)ממתינים לתשובות מהאו"
+  },
+  {
+   "name": "Treasury does not see the anchor card of a decision without one",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "CDO opens an anchor card: four anchors shown as \"not measured\"",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "no page errors in the decisions flow",
+   "ok": true,
+   "detail": ""
   }
  ]
 }

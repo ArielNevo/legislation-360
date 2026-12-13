@@ -133,6 +133,42 @@ const asRole = async (p, personId) => { await p.evaluate((id) => localStorage.se
     await ctx.close();
   }
 
+  // 7. Booklet decisions: Treasury least-privilege nav, then a full round across roles (lead → referent → Treasury) and a CDO card
+  {
+    const { ctx, p, errors } = await fresh(b);
+    const as = async (id, route) => { await p.goto(BASE + '#/decisions'); await p.waitForSelector('.app'); await asRole(p, id); await p.goto(BASE + '#/' + route); await p.reload(); await p.waitForSelector('h1'); await p.waitForTimeout(300); };
+    await as('p61', '');
+    check('Treasury lands on #/decisions', p.url().includes('#/decisions') || (await p.textContent('h1')).includes('החלטות'), p.url().split('#')[1]);
+    const nav = await p.$$eval('#side-nav a', (as) => as.map((a) => a.getAttribute('href')));
+    check('Treasury nav holds only decisions and help', nav.every((h) => ['#/decisions', '#/guide', '#/glossary'].includes(h)), nav.join(','));
+    await as('p61', 'items');
+    check('Treasury typing #/items sees the decisions screen instead', (await p.textContent('h1')).includes('החלטות החוברת'));
+    await as('p01', 'decision/dec1');
+    await p.click('button:has-text("הפצה לרפרנט")');
+    await p.selectOption('dialog select', { index: 1 });
+    await p.click('dialog button[type=submit]'); await p.waitForTimeout(300);
+    check('lead distributes a received decision with a referent', (await p.textContent('#where')).includes('נמצאת 0 ימים'), (await p.textContent('.now-line')).slice(0, 80));
+    await as('p05', 'decision/dec2');
+    const refBtn = await p.$('button:has-text("הערות נשלחו לאוצר")');
+    check('assigned referent sees "comments sent to the Treasury"', !!refBtn);
+    if (refBtn) { await refBtn.click(); await p.click('dialog button[type=submit]'); await p.waitForTimeout(300); }
+    check('decision moves to "awaiting the Treasury"', (await p.textContent('.now-line')).includes('ממתינים לתשובות מהאוצר'));
+    await as('p06', 'decision/dec2');
+    check('another referent has no action on it', !(await p.$('button:has-text("הערות נשלחו לאוצר")')));
+    await as('p61', 'decision/dec2');
+    await p.click('button:has-text("תשובות האוצר התקבלו")');
+    await p.fill('dialog textarea', 'צירפנו תשובות (דמה)');
+    await p.click('dialog button[type=submit]'); await p.waitForTimeout(300);
+    const where = await p.textContent('#where');
+    check('Treasury answer opens round 2 for the referent', where.includes('הופץ לרפרנט') && where.includes('צירפנו תשובות'), where.slice(0, 120));
+    check('Treasury does not see the anchor card of a decision without one', !(await p.$('#anchors')));
+    await as('p50', 'decision/dec2');
+    await p.click('button:has-text("פתיחת כרטיס עוגנים")'); await p.waitForTimeout(300);
+    check('CDO opens an anchor card: four anchors shown as "not measured"', (await p.$$eval('#anchors .anchor', (x) => x.length)) === 4 && (await p.textContent('#anchors')).includes('טרם נמדד'));
+    check('no page errors in the decisions flow', errors.length === 0, errors.join(' | '));
+    await ctx.close();
+  }
+
   await b.close();
   fs.writeFileSync(path.join(__dirname, '..', 'evidence', 'flows.json'), JSON.stringify({ at: new Date().toISOString(), results }, null, 1));
   const failed = results.filter((r) => !r.ok).length;

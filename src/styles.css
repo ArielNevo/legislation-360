@@ -326,3 +326,27 @@ details.data-table summary { cursor: pointer; font-size: 14px; color: var(--sign
 .who-static { font-size: 14px; color: var(--ink-2, #3a3d44); padding: 8px 14px; border: 1px solid var(--line, #e3ded2); border-radius: 999px; background: #fff; }
 .link-btn { background: none; border: 0; padding: 0; font: inherit; color: var(--signal); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 .link-btn .num { font-family: 'IBM Plex Mono', monospace; font-size: 13px; }
+
+/* ---------- booklet decisions ---------- */
+.dsteps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; list-style: none; padding: 0; margin: 0 0 14px; }
+.dsteps li { border-radius: 12px; padding: 10px 12px; background: var(--paper-2); color: var(--mute); display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.dsteps li b { font-size: 14px; color: var(--ink-2); }
+.dsteps li .num { font-size: 13px; }
+.dsteps li.done { background: var(--done-soft); color: var(--done-ink); }
+.dsteps li.done b { color: var(--done-ink); }
+.dsteps li.now { background: var(--ink); color: #fff; }
+.dsteps li.now b { color: #fff; }
+.now-line { font-size: 16px; margin: 0 0 12px; }
+.anchors { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); }
+.anchor { border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; background: var(--card); min-width: 0; }
+.anchor h3 { display: flex; align-items: center; gap: 8px; font-size: 18px; margin: 0; }
+.anchor h3 .code { font-family: var(--mono); font-size: 13px; color: var(--mute); }
+.anchor .q { font-size: 13px; color: var(--mute); margin: 0; }
+.anchor .ind { font-weight: 500; margin: 0; }
+.anchor .note { font-size: 13px; color: var(--late-ink); margin: 0; }
+.guard-note { font-size: 13px; padding: 8px 12px; border-radius: 10px; background: var(--late-soft); color: var(--late-ink); margin: 0; }
+.explain { border-inline-start: 4px solid var(--critical); background: var(--critical-soft); border-radius: 10px; padding: 10px 14px; }
+.explain p { margin: 4px 0; }
+fieldset.anchor-edit { border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; margin: 0 0 12px; }
+fieldset.anchor-edit legend { font-weight: 600; padding: 0 6px; }
+@media (max-width: 720px) { .dsteps { grid-template-columns: 1fr 1fr; } }

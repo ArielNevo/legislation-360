@@ -3,6 +3,8 @@ import { ROLE_LABELS, canApproveGate } from '../../core/permissions';
 import { activeUnits, daysBetween, EXCEPTION_ACTION, EXCEPTION_LABELS, findExceptions } from '../../core/rules';
 import { THRESHOLDS } from '../../config/settings';
 import { pendingSuggestions } from '../../core/ai';
+import { currentStage, rounds } from '../../core/decisions';
+import { DECISION_SLA } from '../../config/decisions';
 import type { LegislativeItem, Person } from '../../core/types';
 import type { Repository } from '../../core/repository';
 import { Card, Empty, fmtDate, Icon, ItemLink, PageHead, SeverityTag, StatusBadge, Term } from '../kit';
@@ -37,12 +39,27 @@ export function MyWork() {
   const tasks = t.tasks.filter((k) => k.owner_id === me.id && k.status !== 'done').sort((a, b) => a.due.localeCompare(b.due));
   const item = (id: string) => t.legislative_items.find((i) => i.id === id);
   const gatesToReview = canApproveGate(me) ? t.measurement_gates.filter((g) => g.state === 'submitted') : [];
+  const myDecisions = t.decisions.filter((d) => !d.deleted_at && d.referent_id === me.id && currentStage(d) === 'distributed')
+    .map((d) => ({ d, r: rounds(d, today).at(-1)! })).filter((x) => x.r && !x.r.responded).sort((a, b) => a.r.due.localeCompare(b.r.due));
   const aiPending = me.role === 'measurement_lead' || me.role === 'arrangements_lead' || me.role === 'admin' ? pendingSuggestions(t).length : 0;
 
   return (
     <>
       <PageHead eyebrow={ROLE_LABELS[me.role]} title={`העבודה של ${me.name.split(' ')[0]}`}
         lede={`${mine.length} חריגים אצלך · ${tasks.length} משימות פתוחות · ${unconfirmed.length} פריטים לאשרור היום`} />
+
+      {myDecisions.length > 0 && (
+        <Card id="my-decisions" title="החלטות שהופצו אליך להערות" sub={`סבב ראשון: ${DECISION_SLA.round1Days} ימים למענה, סבבים הבאים: ${DECISION_SLA.round2Days} ימים (ימים קלנדריים)`} aside={<a className="btn ghost sm" href="#/decisions?scope=mine">לכל ההחלטות שלי</a>}>
+          <ul className="list">
+            {myDecisions.map(({ d, r }) => (
+              <li key={d.id}>
+                <StatusBadge domain="sla" value={r.status} label={r.daysLeft! < 0 ? `באיחור ${-r.daysLeft!} ימים` : r.daysLeft === 0 ? 'המענה היום' : `נותרו ${r.daysLeft} ימים`} />
+                <div className="grow"><a href={`#/decision/${d.id}`}>{d.number}. {d.title}</a><div className="meta">סבב {r.n} · הופץ {fmtDate(r.distributed)} · מועד מענה {fmtDate(r.due)}</div></div>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
 
       {myItems.length > 0 && (
         <Card id="confirm" title={<><Term k="confirm">אשרור</Term> יומי</>} sub="סמנו שהמידע בפריטים שלכם עדכני. אפשר לבטל מיד מההודעה."

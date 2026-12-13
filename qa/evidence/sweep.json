@@ -1,5 +1,5 @@
 {
- "at": "2026-12-11T22:36:49.394Z",
+ "at": "2026-12-13T20:11:13.377Z",
  "base": "http://localhost:4180/",
  "foreignKeys": [],
  "results": [
@@ -166,6 +166,42 @@
    "axe": []
   },
   {
+   "viewport": "1440",
+   "route": "decisions",
+   "h1": "החלטות החוברת",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "1440",
+   "route": "decision/dec6",
+   "h1": "התייעלות ברשות המסים",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "1440",
+   "route": "decision/dec12",
+   "h1": "קנסות מנהליים בתעבורה",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "1440",
+   "route": "decisions-analysis",
+   "h1": "ניתוח תהליך ההחלטות",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
    "viewport": "1024",
    "route": "dashboard",
    "h1": "כל חוק ההסדרים, במקום אחד — ומה הוא השיג בפועל",
@@ -328,6 +364,42 @@
    "axe": []
   },
   {
+   "viewport": "1024",
+   "route": "decisions",
+   "h1": "החלטות החוברת",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "1024",
+   "route": "decision/dec6",
+   "h1": "התייעלות ברשות המסים",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "1024",
+   "route": "decision/dec12",
+   "h1": "קנסות מנהליים בתעבורה",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "1024",
+   "route": "decisions-analysis",
+   "h1": "ניתוח תהליך ההחלטות",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
    "viewport": "768",
    "route": "dashboard",
    "h1": "כל חוק ההסדרים, במקום אחד — ומה הוא השיג בפועל",
@@ -490,6 +562,42 @@
    "axe": []
   },
   {
+   "viewport": "768",
+   "route": "decisions",
+   "h1": "החלטות החוברת",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "768",
+   "route": "decision/dec6",
+   "h1": "התייעלות ברשות המסים",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "768",
+   "route": "decision/dec12",
+   "h1": "קנסות מנהליים בתעבורה",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "768",
+   "route": "decisions-analysis",
+   "h1": "ניתוח תהליך ההחלטות",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
    "viewport": "390",
    "route": "dashboard",
    "h1": "כל חוק ההסדרים, במקום אחד — ומה הוא השיג בפועל",
@@ -646,6 +754,42 @@
    "viewport": "390",
    "route": "admin",
    "h1": "ניהול המערכת",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "390",
+   "route": "decisions",
+   "h1": "החלטות החוברת",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "390",
+   "route": "decision/dec6",
+   "h1": "התייעלות ברשות המסים",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "390",
+   "route": "decision/dec12",
+   "h1": "קנסות מנהליים בתעבורה",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "390",
+   "route": "decisions-analysis",
+   "h1": "ניתוח תהליך ההחלטות",
    "overflowPx": 0,
    "otherKeyIntact": true,
    "errors": [],

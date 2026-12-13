@@ -24,6 +24,9 @@ const Metrics = lazy(() => import('./screens/Metrics'));
 const Intake = lazy(() => import('./screens/Intake'));
 const AIQueue = lazy(() => import('./screens/AIQueue'));
 const Admin = lazy(() => import('./screens/Admin'));
+const Decisions = lazy(() => import('./screens/Decisions'));
+const DecisionPage = lazy(() => import('./screens/DecisionPage'));
+const DecisionAnalysis = lazy(() => import('./screens/DecisionAnalysis'));
 import Guide from './screens/Guide';
 
 type R = { key: string; label: string; icon: AnyIcon; C: ComponentType };
@@ -32,6 +35,10 @@ const GROUPS: { label: string; routes: R[] }[] = [
     { key: 'dashboard', label: 'לוח בקרה', icon: 'home', C: Dashboard },
     { key: 'mine', label: 'העבודה שלי', icon: 'inbox', C: MyWork },
     { key: 'coordination', label: 'תיאומים', icon: 'users', C: Coordination },
+  ] },
+  { label: 'החלטות החוברת', routes: [
+    { key: 'decisions', label: 'החלטות ושלבים', icon: 'flag', C: Decisions },
+    { key: 'decisions-analysis', label: 'ניתוח תהליך ההחלטות', icon: 'chart', C: DecisionAnalysis },
   ] },
   { label: 'פריטים', routes: [
     { key: 'items', label: 'כל הפריטים', icon: 'list', C: Items },
@@ -53,6 +60,9 @@ const GROUPS: { label: string; routes: R[] }[] = [
   ] },
 ];
 const ALL = GROUPS.flatMap((g) => g.routes);
+/** Users from the Ministry of Finance see the booklet decisions and the help pages only (least privilege; the server enforces it too). */
+const TREASURY_ROUTES = new Set(['decisions', 'guide', 'glossary']);
+const allowed = (role: Role, key: string) => role !== 'treasury' || TREASURY_ROUTES.has(key);
 
 /** Where each role lands. */
 export const LANDING: Record<Role, string> = {
@@ -92,10 +102,11 @@ export function App() {
   const COUNT_LABEL: Record<string, string> = { dashboard: 'חריגים קריטיים באחריותך', mine: 'חריגים באחריותך', ai: 'הצעות ממתינות לאישור' };
 
   const [base, ...rest] = route.split('/');
-  const isItem = base === 'item';
-  const match = ALL.find((r) => r.key === base) ?? ALL[0];
+  const isDecision = base === 'decision';
+  const isItem = base === 'item' && allowed(me.role, 'items');
+  const match = ALL.find((r) => r.key === base && allowed(me.role, r.key)) ?? ALL.find((r) => r.key === LANDING[me.role]) ?? ALL[0];
   const Screen = match.C;
-  useEffect(() => { log(isItem ? 'item' : match.key, 'screen_view'); setMenu(false); }, [route]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { log(isItem ? 'item' : isDecision ? 'decision' : match.key, 'screen_view'); setMenu(false); }, [route]); // eslint-disable-line react-hooks/exhaustive-deps
   const study = new URLSearchParams(location.search).get('study') === '1';
 
   return (
@@ -121,13 +132,13 @@ export function App() {
       </header>
       {menu && <div className="scrim" style={{ zIndex: 54 }} onClick={() => setMenu(false)} />}
       <nav id="side-nav" className={`side${menu ? ' open' : ''}`} aria-label="ניווט ראשי">
-        {GROUPS.map((g) => (
+        {GROUPS.map((g) => ({ ...g, routes: g.routes.filter((r) => allowed(me.role, r.key)) })).filter((g) => g.routes.length).map((g) => (
           <div className="group" key={g.label}>
             <div className="group-h" id={`g-${g.label}`}>{g.label}</div>
             <ul className="list" style={{ display: 'block' }} aria-labelledby={`g-${g.label}`}>
               {g.routes.map((r) => (
                 <li key={r.key} style={{ display: 'block', padding: 0, border: 0 }}>
-                  <a href={`#/${r.key}`} aria-current={!isItem && match.key === r.key ? 'page' : undefined}>
+                  <a href={`#/${r.key}`} aria-current={!isItem && !isDecision && match.key === r.key ? 'page' : undefined}>
                     <Icon name={r.icon} />{r.label}
                     {counts[r.key] ? <span className="count" aria-label={`${counts[r.key]} ${COUNT_LABEL[r.key] ?? 'פריטים'}`} title={`${counts[r.key]} ${COUNT_LABEL[r.key] ?? 'פריטים'}`}>{counts[r.key]}</span> : null}
                   </a>
@@ -143,10 +154,10 @@ export function App() {
       <main className="main" id="main" tabIndex={-1}>
         {study && <Study />}
         <Suspense fallback={<p className="muted">טוען…</p>}>
-          {isItem ? <ItemPage key={rest[0]} id={rest[0]} anchor={rest[1]} /> : <Screen key={match.key} />}
+          {isItem ? <ItemPage key={rest[0]} id={rest[0]} anchor={rest[1]} /> : isDecision ? <DecisionPage key={rest[0]} id={rest[0]} /> : <Screen key={match.key} />}
         </Suspense>
       </main>
-      <Feedback screen={isItem ? 'item' : match.key} />
+      <Feedback screen={isItem ? 'item' : isDecision ? 'decision' : match.key} />
       <div className="toasts" aria-live="polite">
         {toasts.map((x) => (
           <div key={x.id} className={`toast${x.err ? ' err' : ''}`} role={x.err ? 'alert' : 'status'}>

@@ -15,7 +15,7 @@ export interface StatusDef { label: string; tone: Tone; icon: IconName }
 
 export type StatusDomain =
   | 'policy' | 'coordination' | 'drafting' | 'gate' | 'task' | 'cr_status' | 'cr_role'
-  | 'conclusion' | 'diagnosis' | 'severity' | 'legal' | 'confirm' | 'quality' | 'dstage' | 'complexity' | 'sla';
+  | 'conclusion' | 'diagnosis' | 'severity' | 'legal' | 'confirm' | 'quality' | 'dstage' | 'complexity' | 'sla' | 'ascore' | 'gauge' | 'acard';
 
 export const STATUS: Record<StatusDomain, Record<string, StatusDef>> = {
   policy: {
@@ -100,6 +100,26 @@ export const STATUS: Record<StatusDomain, Record<string, StatusDef>> = {
     policy: { label: 'מדיניות', tone: 'idle', icon: 'circle' },
     medium: { label: 'בינונית', tone: 'progress', icon: 'dots' },
     high: { label: 'גבוהה', tone: 'late', icon: 'alert' },
+  },
+  /** Anchor score after the guards (four anchors with guards). "na" = not measured, never zero. */
+  ascore: {
+    '4': { label: '4 · היעד הושג', tone: 'done', icon: 'check' },
+    '3': { label: '3 · במסלול', tone: 'done', icon: 'check' },
+    '2': { label: '2 · התקדמות חלקית', tone: 'progress', icon: 'dots' },
+    '1': { label: '1 · פער מהותי', tone: 'critical', icon: 'alert' },
+    '0': { label: '0 · הרעה או כשל', tone: 'critical', icon: 'block' },
+    na: { label: 'ט״נ · טרם נמדד', tone: 'idle', icon: 'minus' },
+  },
+  gauge: {
+    green: { label: 'מד איזון: תקין', tone: 'done', icon: 'check' },
+    yellow: { label: 'מד איזון: לתשומת לב', tone: 'progress', icon: 'dots' },
+    red: { label: 'מד איזון: אדום', tone: 'critical', icon: 'alert' },
+    unknown: { label: 'מד איזון: לא נמדד', tone: 'idle', icon: 'minus' },
+  },
+  acard: {
+    complete: { label: 'כרטיס שלם', tone: 'done', icon: 'check' },
+    partial: { label: 'כרטיס חלקי', tone: 'progress', icon: 'dots' },
+    none: { label: 'אין כרטיס עוגנים', tone: 'idle', icon: 'minus' },
   },
   sla: {
     on_time: { label: 'נענה בזמן', tone: 'done', icon: 'check' },

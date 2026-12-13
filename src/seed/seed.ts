@@ -82,7 +82,7 @@ function decisionProcess(i: number, ref: Person[]): Partial<Decision> {
     stage: stage_log.at(-1)!.stage,
     stage_log,
     memo_date: at(p.memo),
-    referent_id: stage_log.length > 1 || i % 2 ? ref[(i * 5) % ref.length].id : undefined,
+    referent_id: stage_log.length > 1 || i % 2 ? ref[i % 8].id : undefined, // the first 8 referents (shown in the demo role switcher)
     pages_received: received,
     pages_submitted: done ? Math.max(2, received - 1 - (i % 5)) : undefined,
   };
