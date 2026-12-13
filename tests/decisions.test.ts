@@ -76,7 +76,7 @@ describe('decision writes through the Repository (server-enforced)', () => {
   it('the Treasury creates a decision that starts as "received", and cannot touch other tables', () => {
     const { repo, by } = setup();
     const tr = by('treasury');
-    const d = repo.create('decisions', { cycle_id: 'cy2027', number: '99', title: 'החלטה חדשה (דמה)', page: 40, booklet: 'חוברת א׳', kind: 'efficiency', group: 'fiscal', budget_linked: true, memo_date: at(-1), stage: 'received', stage_log: [{ stage: 'received', date: T }] } as never, tr);
+    const d = repo.create('decisions', { cycle_id: 'cy2027', number: '99', title: 'החלטה חדשה (דמה)', page: 40, booklet: 'חוברת א׳', kind: 'efficiency', group: 'fiscal', budget_linked: true, memo_date: at(-1), stage: 'received', stage_log: [{ stage: 'received', date: T, by: tr.id }] } as never, tr);
     expect(d.stage).toBe('received');
     expect(() => repo.create('decisions', { cycle_id: 'cy2027', number: '98', title: 'x', page: 1, kind: 'program', group: 'fiscal', budget_linked: false, stage: 'distributed', stage_log: [{ stage: 'received', date: at(-1) }, { stage: 'distributed', date: T }] } as never, tr)).toThrow();
     const it = repo.tables().legislative_items[0];
@@ -89,7 +89,7 @@ describe('decision writes through the Repository (server-enforced)', () => {
     const dist = t.decisions.find((d) => d.stage === 'distributed')!;
     expect(() => repo.update('decisions', dist.id, { title: 'שונה' }, dist.version, tr)).toThrow(/הרשאה/);
     const wait = t.decisions.find((d) => d.stage === 'awaiting_treasury')!;
-    const r = repo.update('decisions', wait.id, { stage: 'distributed', stage_log: [...wait.stage_log!, { stage: 'distributed', date: T }], treasury_note: 'תשובות האוצר צורפו' }, wait.version, tr);
+    const r = repo.update('decisions', wait.id, { stage: 'distributed', stage_log: [...wait.stage_log!, { stage: 'distributed', date: T, by: tr.id }], treasury_note: 'תשובות האוצר צורפו' }, wait.version, tr);
     expect(r.stage).toBe('distributed');
     expect(() => repo.update('decisions', r.id, { stage: 'done', stage_log: [...r.stage_log!, { stage: 'done', date: T }] }, r.version, tr)).toThrow();
   });
@@ -98,7 +98,7 @@ describe('decision writes through the Repository (server-enforced)', () => {
     const d = t.decisions.find((x) => x.stage === 'distributed' && x.referent_id)!;
     const me = t.people.find((p) => p.id === d.referent_id)!;
     const other = t.people.find((p) => p.role === 'referent' && p.id !== me.id)!;
-    const next = { stage: 'awaiting_treasury' as const, stage_log: [...d.stage_log!, { stage: 'awaiting_treasury' as const, date: T }] };
+    const next = { stage: 'awaiting_treasury' as const, stage_log: [...d.stage_log!, { stage: 'awaiting_treasury' as const, date: T, by: me.id }] };
     expect(() => repo.update('decisions', d.id, next, d.version, other)).toThrow(/הרשאה/);
     expect(() => repo.update('decisions', d.id, { complexity: 'high' }, d.version, me)).toThrow(/הרשאה/);
     const forged = { stage: 'awaiting_treasury' as const, stage_log: [{ ...d.stage_log![0], date: at(-1) }, ...d.stage_log!.slice(1), { stage: 'awaiting_treasury' as const, date: T }] };
@@ -110,8 +110,32 @@ describe('decision writes through the Repository (server-enforced)', () => {
     const { repo, t, by } = setup();
     const lead = by('arrangements_lead');
     const d = t.decisions.find((x) => x.stage === 'received' && !x.referent_id)!;
-    expect(() => repo.update('decisions', d.id, { stage: 'distributed', stage_log: [...d.stage_log!, { stage: 'distributed', date: T }] }, d.version, lead)).toThrow(/רפרנט/);
+    expect(() => repo.update('decisions', d.id, { stage: 'distributed', stage_log: [...d.stage_log!, { stage: 'distributed', date: T, by: lead.id }] }, d.version, lead)).toThrow(/רפרנט/);
     expect(() => repo.update('decisions', d.id, { pages_received: -3 }, d.version, lead)).toThrow(/עמודים/);
+  });
+});
+
+describe('review fixes: signed, dated stage entries; memo date; new decisions', () => {
+  it('a referent cannot backdate or sign as someone else; the lead may backdate', () => {
+    const { repo, t, by } = setup();
+    const d = t.decisions.find((x) => x.stage === 'distributed' && x.referent_id)!;
+    const me = t.people.find((p) => p.id === d.referent_id)!;
+    const add = (e: { date: string; by: string }) => ({ stage: 'awaiting_treasury' as const, stage_log: [...d.stage_log!, { stage: 'awaiting_treasury' as const, ...e }] });
+    expect(() => repo.update('decisions', d.id, add({ date: d.stage_log!.at(-1)!.date, by: me.id }), d.version, me)).toThrow(/של היום/);
+    expect(() => repo.update('decisions', d.id, add({ date: T, by: 'p01' }), d.version, me)).toThrow(/נחתמת/);
+    const lead = by('arrangements_lead');
+    expect(repo.update('decisions', d.id, add({ date: d.stage_log!.at(-1)!.date, by: lead.id }), d.version, lead).stage).toBe('awaiting_treasury');
+  });
+  it('the Treasury cannot backdate its answer, a memo date after receipt is rejected, and a new decision needs a stage', () => {
+    const { repo, t, by } = setup();
+    const tr = by('treasury');
+    const w = t.decisions.find((x) => x.stage === 'awaiting_treasury')!;
+    expect(() => repo.update('decisions', w.id, { stage: 'distributed', stage_log: [...w.stage_log!, { stage: 'distributed', date: w.stage_log!.at(-1)!.date, by: tr.id }] }, w.version, tr)).toThrow(/של היום/);
+    const base = { cycle_id: 'cy2027', number: '90', title: 'x', page: 2, kind: 'program', group: 'fiscal', budget_linked: false };
+    expect(() => repo.create('decisions', base as never, tr)).toThrow(/נפתחת/);
+    expect(() => repo.create('decisions', { ...base, memo_date: T, stage: 'received', stage_log: [{ stage: 'received', date: at(-3), by: tr.id }] } as never, tr)).toThrow();
+    const r = t.decisions.find((x) => x.stage === 'received')!;
+    expect(() => repo.update('decisions', r.id, { memo_date: T }, r.version, tr)).toThrow(/אחרי קבלת/);
   });
 });
 
@@ -136,6 +160,13 @@ describe('four anchors with guards', () => {
     expect(aggregate(card('ac1')).value).toBeCloseTo(2.8, 1);
     expect(aggregate(card('ac2')).value).toBe(1.8); // deterrence weights 15/30/15/40, average certainty exactly B
     expect(aggregate(card('ac3')).reason).toMatch(/לא כל העוגנים/);
+    // a red score without an explanation card withholds the aggregate
+    const c1 = card('ac1');
+    expect(aggregate({ ...c1, anchors: { ...c1.anchors, policy: { ...c1.anchors.policy, score: 1 } } }).reason).toMatch(/כרטיס הסבר/);
+    // no milestones = implementation unknown: gate closed, no aggregate
+    const c0 = { ...c1, gate_total: 0, gate_done: 0, anchors: { ...c1.anchors, impact: { ...c1.anchors.impact, score: 4 as const } } };
+    expect(effective(c0, 'impact')).toMatchObject({ score: 2, capped: ['gate'] });
+    expect(aggregate(c0).value).toBeUndefined();
   });
   it('status and checklist', () => {
     expect(cardStatus(card('ac1')).state).toBe('complete');
@@ -165,7 +196,9 @@ describe('server: Treasury sees only what it needs', () => {
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     expect(r.data!.decisions.length).toBe(30);
-    expect(r.data!.anchor_cards.length).toBe(4);
+    expect(r.data!.anchor_cards).toHaveLength(0); // the CDO card is internal to the Ministry of Justice
+    expect(r.data!.people.length).toBeLessThan(data.people.length);
+    expect(r.data!.people.every((p) => p.unit === '')).toBe(true);
     expect(r.data!.legislative_items).toHaveLength(0);
     expect(r.data!.tasks).toHaveLength(0);
     expect(r.audit).toHaveLength(0);

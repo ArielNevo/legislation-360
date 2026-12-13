@@ -172,12 +172,17 @@ function visibleAudit(data: Tables, audit: AuditEntry[], me: Person): AuditEntry
 }
 
 /** SEC: least privilege for users from the Ministry of Finance — booklet decisions and what they need to read them. */
-const TREASURY_TABLES = new Set<TableName>(['cycles', 'people', 'decisions', 'anchor_cards', 'procedure_stages', 'lists']);
+// The CDO effectiveness card (scores, explanation cards, management recommendations) is internal to the Ministry of Justice.
+const TREASURY_TABLES = new Set<TableName>(['cycles', 'people', 'decisions', 'procedure_stages', 'lists']);
 
 /** Rows a client receives. Soft-deleted rows stay on the server for the audit trail. */
 function visibleTables(data: Tables, me?: Person): Tables {
   const out = Object.fromEntries(TABLE_NAMES.map((t) => [t, me?.role === 'treasury' && !TREASURY_TABLES.has(t) ? [] : ((data[t] ?? []) as { deleted_at?: string }[]).filter((r) => !r.deleted_at)])) as unknown as Tables;
-  // People: names and roles only (no unit details beyond what the decision screens show).
-  if (me?.role === 'treasury') out.people = out.people.map((p) => ({ id: p.id, version: p.version, created_at: p.created_at, updated_at: p.updated_at, name: p.name, role: p.role, unit: p.unit, active: p.active }) as Person);
+  // People: only those the decision screens name (referents of decisions, the leads, Treasury users), with name and role.
+  if (me?.role === 'treasury') {
+    const named = new Set(out.decisions.map((d) => d.referent_id).filter(Boolean));
+    out.people = out.people.filter((p) => named.has(p.id) || p.role === 'arrangements_lead' || p.role === 'treasury')
+      .map((p) => ({ id: p.id, version: p.version, created_at: p.created_at, updated_at: p.updated_at, name: p.name, role: p.role, unit: '', active: p.active }) as Person);
+  }
   return out;
 }

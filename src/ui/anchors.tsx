@@ -42,9 +42,9 @@ export function AnchorPanel({ decision }: { decision: Decision }) {
       sub={<>סוג מנגנון: <b>{mech.label}</b> · מקבל השירות: {card.recipient || mech.recipient} · עודכן <span className="num">{fmtDate(card.updated)}</span></>}>
       <div className="row" style={{ marginBottom: 14 }}>
         <StatusBadge domain="acard" value={st.state} />
-        <span className="small">שער יישום: {share === undefined ? <span className="muted">לא הוגדרו אבני דרך</span> : <><b><span className="num">{card.gate_done}</span> מתוך <span className="num">{card.gate_total}</span></b> אבני דרך ({Math.round(share * 100)}%)</>}</span>
+        <span className="small">שער יישום: {share === undefined ? <span className="muted">לא הוגדרו אבני דרך — היישום לא ידוע</span> : <><b><span className="num">{card.gate_done}</span> מתוך <span className="num">{card.gate_total}</span></b> אבני דרך ({Math.round(share * 100)}%)</>}</span>
         {share !== undefined && <span style={{ width: 120 }}><Bar value={card.gate_done} max={card.gate_total} label={`${card.gate_done} מתוך ${card.gate_total} אבני דרך`} /></span>}
-        {share !== undefined && <StatusBadge domain="gauge" value={gateOpen(card) ? 'green' : 'red'} label={gateOpen(card) ? 'השער פתוח' : `השער סגור: אימפקט ומדיניות עד ${GUARDS.gateCap}`} />}
+        {<StatusBadge domain="gauge" value={gateOpen(card) ? 'green' : 'red'} label={gateOpen(card) ? 'השער פתוח' : `השער סגור: אימפקט ומדיניות עד ${GUARDS.gateCap}`} />}
         <span className="spacer" />
         <span className="small">ציון מצרפי: {agg.value !== undefined ? <b><span className="num">{agg.value}</span> מתוך 4</b> : <span className="muted">{agg.reason}</span>}</span>
       </div>
@@ -189,12 +189,13 @@ function AnchorEditor({ card, onClose }: { card: AnchorCard; onClose: () => void
 
         <fieldset className="anchor-edit" style={{ marginTop: 14 }}>
           <legend>מדדים לציבור (עד {GUARDS.publicMax}, בשפה פשוטה)</legend>
-          {mech.survey && <p className="guard-note">במנגנון "{mech.label}" נדרש מדד סקר חוזר (פריזמה ציבורית). ציינו "סקר" במקור.</p>}
+          {mech.survey && <p className="guard-note">במנגנון "{mech.label}" נדרש מדד סקר חוזר (פריזמה ציבורית): סמנו "סקר ציבור חוזר" ליד המדד.</p>}
           {f.public_indicators.map((p, i) => (
             <div className="form-grid" key={i} style={{ marginBottom: 8 }}>
               <Field label={`שאלה לציבור ${i + 1}`}><input value={p.question} onChange={(e) => setP(i, { question: e.target.value })} /></Field>
               <Field label="מדד"><input value={p.indicator} onChange={(e) => setP(i, { indicator: e.target.value })} /></Field>
               <Field label="מקור"><input value={p.source} onChange={(e) => setP(i, { source: e.target.value })} /></Field>
+              <label className="check"><input type="checkbox" checked={!!p.survey} onChange={(e) => setP(i, { survey: e.target.checked })} />סקר ציבור חוזר (ודאות B ומעלה)</label>
               <div className="row" style={{ alignItems: 'end' }}><button type="button" className="quiet sm" onClick={() => setF({ ...f, public_indicators: f.public_indicators.filter((_, j) => j !== i) })}>הסרה</button></div>
             </div>
           ))}

@@ -4,7 +4,7 @@ import { DECISION_COMPLEXITY, DECISION_SLA, DECISION_STAGE_TEXT, DECISION_STAGES
 import { canWrite, ctxFromTables, ROLE_LABELS } from '../../core/permissions';
 import { canMove, currentStage, distributionSla, pagesEffect, rounds, spans, STAGE_MOVES, totalsByStage } from '../../core/decisions';
 import type { Decision, DecisionStage } from '../../core/types';
-import { Card, Drawer, Empty, Field, fmtDate, Icon, Modal, PageHead, StatusBadge, Term } from '../kit';
+import { Card, daysHe, daysText, Drawer, Empty, Field, fmtDate, Icon, Modal, PageHead, StatusBadge, Term } from '../kit';
 import { useStore, useTables, useWrite } from '../store';
 import { AnchorPanel } from '../anchors';
 
@@ -54,15 +54,15 @@ export default function DecisionPage({ id }: { id: string }) {
             return (
               <li key={s} className={cls} aria-current={s === stage ? 'step' : undefined}>
                 <b>{DECISION_STAGE_TEXT[s].label}</b>
-                <span>{s === 'done' ? (stage === 'done' ? <>מאז <span className="num">{fmtDate(now?.from)}</span></> : '—') : reached.has(s) ? <><span className="num">{totals[s]}</span> ימים{s === stage ? ' (עד היום)' : ''}</> : 'טרם'}</span>
+                <span>{s === 'done' ? (stage === 'done' ? <>מאז <span className="num">{fmtDate(now?.from)}</span></> : '—') : reached.has(s) ? <>{daysHe(totals[s])}{d.stage_log!.filter((e) => e.stage === s).length > 1 ? ' בסך הכול' : ''}</> : 'טרם'}</span>
               </li>
             );
           })}
         </ol>
         <p className="now-line">
           {stage === 'done' ? <>הטיפול הסתיים ב-<span className="num">{fmtDate(now?.from)}</span>.</> :
-            <>נמצאת <b><span className="num">{now?.days ?? 0}</span> ימים</b> בשלב "{DECISION_STAGE_TEXT[stage].label}". הצעד הבא: {DECISION_STAGE_TEXT[stage].next}. באחריות: {stage === 'distributed' && referent ? referent.name : DECISION_STAGE_TEXT[stage].who}.</>}
-          {openRound && <> <StatusBadge domain="sla" value={openRound.status} label={openRound.daysLeft! < 0 ? `המענה באיחור של ${-openRound.daysLeft!} ימים` : `המענה עד ${fmtDate(openRound.due)}`} /></>}
+            <>נמצאת <b>{daysHe(now?.days ?? 0)}</b> בשלב "{DECISION_STAGE_TEXT[stage].label}". הצעד הבא: {DECISION_STAGE_TEXT[stage].next}. באחריות: {stage === 'distributed' && referent ? referent.name : DECISION_STAGE_TEXT[stage].who}.</>}
+          {openRound && <> <StatusBadge domain="sla" value={openRound.status} label={openRound.daysLeft! < 0 ? `המענה באיחור של ${daysText(-openRound.daysLeft!)}` : `המענה עד ${fmtDate(openRound.due)}`} /></>}
         </p>
         {moves.length > 0 ? (
           <div className="row">{moves.map((to) => <button key={to} className={to === 'done' ? 'ghost' : ''} onClick={() => setMove(to)}>{MOVE_LABEL[`${stage}>${to}`] ?? DECISION_STAGE_TEXT[to].label}</button>)}</div>
@@ -75,16 +75,16 @@ export default function DecisionPage({ id }: { id: string }) {
           <dl className="kv">
             <dt>הפצת התזכיר על ידי האוצר</dt><dd className="num">{fmtDate(d.memo_date)}</dd>
             <dt>הפצה לרפרנט</dt><dd className="num">{fmtDate(dist.distributed)}</dd>
-            <dt>מהתזכיר עד ההפצה</dt><dd>{dist.days === undefined ? <span className="muted">טרם</span> : <StatusBadge domain="sla" value={dist.ok ? 'on_time' : 'late'} label={`${dist.ok ? 'בזמן' : 'באיחור'}: ${dist.days} ימים (יעד ${DECISION_SLA.distributionDays})`} />}</dd>
+            <dt>מהתזכיר עד ההפצה</dt><dd>{dist.days === undefined ? <span className="muted">טרם</span> : <StatusBadge domain="sla" value={dist.ok ? 'on_time' : 'late'} label={`${dist.ok ? 'בזמן' : 'באיחור'}: ${daysText(dist.days)} (יעד ${daysText(DECISION_SLA.distributionDays)})`} />}</dd>
           </dl>
           {rs.length === 0 ? <p className="muted">ההחלטה טרם הופצה לרפרנט, ולכן אין עדיין סבבי הערות.</p> : (
             <div className="table-wrap" tabIndex={0} role="region" aria-label="סבבי הערות" style={{ marginTop: 12 }}>
-              <table className="t">
+              <table className="t stack">
                 <caption className="sr-only">סבבי הערות</caption>
                 <thead><tr><th scope="col">סבב</th><th scope="col">הופץ</th><th scope="col">מועד מענה</th><th scope="col">נענה</th><th scope="col">מצב</th></tr></thead>
                 <tbody>{rs.map((r) => (
-                  <tr key={r.n}><td><span className="num">{r.n}</span></td><td className="num">{fmtDate(r.distributed)}</td><td><span className="num">{fmtDate(r.due)}</span><div className="muted small"><span className="num">{r.allowed}</span> ימים</div></td>
-                    <td>{r.responded ? <><span className="num">{fmtDate(r.responded)}</span><div className="muted small">אחרי <span className="num">{r.took}</span> ימים</div></> : '—'}</td><td><StatusBadge domain="sla" value={r.status} /></td></tr>
+                  <tr key={r.n}><td data-label="סבב"><span className="num">{r.n}</span></td><td data-label="הופץ" className="num">{fmtDate(r.distributed)}</td><td data-label="מועד מענה"><span className="num">{fmtDate(r.due)}</span><div className="muted small">{daysText(r.allowed)}</div></td>
+                    <td data-label="נענה">{r.responded ? <><span className="num">{fmtDate(r.responded)}</span><div className="muted small">אחרי {daysText(r.took!)}</div></> : '—'}</td><td data-label="מצב"><StatusBadge domain="sla" value={r.status} /></td></tr>
                 ))}</tbody>
               </table>
             </div>
@@ -115,7 +115,7 @@ export default function DecisionPage({ id }: { id: string }) {
         </div>
       </Card>
 
-      {me.role !== 'treasury' || t.anchor_cards.some((c) => c.decision_id === d.id && !c.deleted_at) ? <AnchorPanel decision={d} /> : null}
+      {me.role !== 'treasury' && <AnchorPanel decision={d} />}
 
       {move && <MoveDialog d={d} to={move} onClose={() => setMove(null)} />}
       {edit && <EditDecision d={d} onClose={() => setEdit(false)} />}
@@ -141,12 +141,15 @@ function MoveDialog({ d, to, onClose }: { d: Decision; to: DecisionStage; onClos
     const patch: Partial<Decision> = { stage: to, stage_log: [...(cur.stage_log ?? []), { stage: to, date, by: me.id }] };
     if (needRef) patch.referent_id = referent;
     if (note.trim() && me.role === 'treasury') patch.treasury_note = note.trim();
-    return write(() => repo.update('decisions', d.id, patch, cur.version, me), `ההחלטה עברה לשלב "${DECISION_STAGE_TEXT[to].label}"`);
+    // No undo: the stage log is append-only; a wrong move is corrected by the next move or by an admin.
+    return write(() => repo.update('decisions', d.id, patch, cur.version, me), `ההחלטה עברה לשלב "${DECISION_STAGE_TEXT[to].label}"`, { undo: false });
   };
   return (
     <Modal title={MOVE_LABEL[`${from}>${to}`] ?? DECISION_STAGE_TEXT[to].label} onClose={onClose} onSubmit={submit} submitLabel="עדכון השלב">
-      <p className="muted small">מ"{DECISION_STAGE_TEXT[from].label}" אל "{DECISION_STAGE_TEXT[to].label}". {to === 'distributed' ? `ההפצה פותחת סבב הערות: ${(d.stage_log ?? []).some((e) => e.stage === 'distributed') ? DECISION_SLA.round2Days : DECISION_SLA.round1Days} ימים למענה.` : ''}</p>
-      <Field label="תאריך המעבר" hint="ברירת המחדל: היום. אפשר לרשום תאריך מוקדם יותר, לא לפני השלב הקודם."><input type="date" min={last} max={today} value={date} onChange={(e) => setDate(e.target.value)} /></Field>
+      <p className="muted small">מ"{DECISION_STAGE_TEXT[from].label}" אל "{DECISION_STAGE_TEXT[to].label}". {to === 'distributed' ? `ההפצה פותחת סבב הערות: ${daysText((d.stage_log ?? []).some((e) => e.stage === 'distributed') ? DECISION_SLA.round2Days : DECISION_SLA.round1Days)} למענה.` : ''}</p>
+      {(me.role === 'arrangements_lead' || me.role === 'admin')
+        ? <Field label="תאריך המעבר" hint="ברירת המחדל: היום. אפשר לרשום תאריך מוקדם יותר, לא לפני השלב הקודם."><input type="date" min={last} max={today} value={date} onChange={(e) => setDate(e.target.value)} /></Field>
+        : <p className="small">המעבר יירשם בתאריך של היום, <span className="num">{fmtDate(today)}</span>, ובשמך.</p>}
       {needRef && <Field label="רפרנט בייעוץ וחקיקה"><select value={referent} onChange={(e) => setReferent(e.target.value)}><option value="">— בחירה —</option>{t.people.filter((p) => p.role === 'referent' && p.active !== false).map((p) => <option key={p.id} value={p.id}>{p.name} · {p.unit}</option>)}</select></Field>}
       {me.role === 'treasury' && <Field label="הערה לייעוץ וחקיקה (לא חובה)"><textarea value={note} onChange={(e) => setNote(e.target.value)} /></Field>}
       {err && <p className="errmsg" role="alert">{err}</p>}

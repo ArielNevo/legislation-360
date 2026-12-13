@@ -145,8 +145,9 @@ export function Modal({ title, onClose, onSubmit, submitLabel = 'שמירה', ch
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const d = ref.current!;
+    const opener = document.activeElement as HTMLElement | null;
     if (!d.open) d.showModal?.();
-    return () => d.close?.();
+    return () => { d.close?.(); if (opener?.isConnected) opener.focus(); else document.getElementById('page-title')?.focus(); };
   }, []);
   return (
     <dialog className="modal" ref={ref} onCancel={(e) => { e.preventDefault(); onClose(); }} aria-labelledby="modal-title">
@@ -176,6 +177,9 @@ export function Field({ label, hint, error, children }: { label: ReactNode; hint
 /* ---------- formatting ---------- */
 export const fmtDate = (d?: string) => (d ? d.slice(0, 10).split('-').reverse().join('.') : '—');
 export const fmtNum = (n: number | undefined, digits = 0) => (n === undefined || !Number.isFinite(n) ? '—' : n.toLocaleString('he-IL', { maximumFractionDigits: digits }));
+/** Hebrew number agreement for days: "יום אחד", "יומיים", "5 ימים". */
+export const daysText = (n: number) => (n === 1 ? 'יום אחד' : n === 2 ? 'יומיים' : `${n} ימים`);
+export const daysHe = (n: number) => (n === 1 || n === 2 ? <>{daysText(n)}</> : <><span className="num">{n}</span> ימים</>);
 export const Num = ({ children }: { children: ReactNode }) => <span className="num">{children}</span>;
 export const ItemLink = ({ id, title, anchor }: { id: string; title: string; anchor?: string }) => (
   <a href={`#/item/${id}${anchor ? `/${anchor}` : ''}`}>{title}</a>

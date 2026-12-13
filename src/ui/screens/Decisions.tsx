@@ -6,7 +6,7 @@ import { canCreate, ctxFromTables, ROLE_LABELS } from '../../core/permissions';
 import { currentStage, daysInStage, pagesEffect, rounds } from '../../core/decisions';
 import { cardStatus } from '../../core/anchors';
 import type { Decision, DecisionStage } from '../../core/types';
-import { downloadFile, Empty, Field, Icon, Modal, PageHead, StatusBadge, Tabs, Term, toCSV } from '../kit';
+import { daysHe, daysText, downloadFile, Empty, Field, Icon, Modal, PageHead, StatusBadge, Tabs, Term, toCSV } from '../kit';
 import { useStore, useTables, useWrite } from '../store';
 import { hashParams } from './Items';
 
@@ -17,7 +17,8 @@ type Scope = 'all' | 'mine' | 'awaiting' | 'active';
 export function useDecisionRows() {
   const { today } = useStore();
   const t = useTables();
-  return useMemo(() => t.decisions.filter((d) => !d.deleted_at && d.cycle_id === 'cy2027').map((d) => {
+  const cycle = activeCycle(t);
+  return useMemo(() => t.decisions.filter((d) => !d.deleted_at && d.cycle_id === cycle).map((d) => {
     const stage = currentStage(d);
     const rs = rounds(d, today);
     const open = rs.find((r) => !r.responded);
@@ -25,13 +26,17 @@ export function useDecisionRows() {
     const card = cardStatus(t.anchor_cards.find((c) => c.decision_id === d.id && !c.deleted_at));
     return { d, stage, days: daysInStage(d, today), rounds: rs, open, last, pages: pagesEffect(d), card,
       referent: t.people.find((p) => p.id === d.referent_id)?.name };
-  }).sort((a, b) => Number(a.d.number) - Number(b.d.number) || a.d.title.localeCompare(b.d.title)), [t, today]);
+  }).sort((a, b) => Number(a.d.number) - Number(b.d.number) || a.d.title.localeCompare(b.d.title)), [t, today, cycle]);
 }
 export type DecisionRow = ReturnType<typeof useDecisionRows>[number];
 
+/** The open Arrangements Law cycle (the latest one that is not closed). */
+export const activeCycle = (t: { cycles: { id: string; closed?: boolean; deleted_at?: string }[] }) =>
+  [...t.cycles].reverse().find((c) => !c.closed && !c.deleted_at)?.id ?? t.cycles.at(-1)?.id ?? '';
+
 export const roundText = (r: DecisionRow) => {
-  if (r.open) return { status: r.open.status, text: r.open.daysLeft! < 0 ? `סבב ${r.open.n}: באיחור של ${-r.open.daysLeft!} ימים` : r.open.daysLeft === 0 ? `סבב ${r.open.n}: המענה היום` : `סבב ${r.open.n}: נותרו ${r.open.daysLeft} ימים` };
-  if (r.last) return { status: r.last.status, text: `סבב ${r.last.n}: ${statusDef('sla', r.last.status).label} (${r.last.took} ימים)` };
+  if (r.open) return { status: r.open.status, text: r.open.daysLeft! < 0 ? `סבב ${r.open.n}: באיחור של ${daysText(-r.open.daysLeft!)}` : r.open.daysLeft === 0 ? `סבב ${r.open.n}: המענה היום` : `סבב ${r.open.n}: ${r.open.daysLeft === 1 ? 'נותר יום אחד' : `נותרו ${daysText(r.open.daysLeft!)}`}` };
+  if (r.last) return { status: r.last.status, text: `סבב ${r.last.n}: ${statusDef('sla', r.last.status).label} (${daysText(r.last.took!)})` };
   return undefined;
 };
 
@@ -65,9 +70,10 @@ export default function Decisions() {
   });
   const count = (k: Track) => inScope.filter((r) => k === 'all' || r.d.kind === k).length;
   const active = [stage, cx, sla, booklet, q].filter(Boolean).length;
-  const byStage = (s: DecisionStage) => inScope.filter((r) => r.stage === s).length;
-  const overdue = inScope.filter((r) => r.open?.status === 'overdue').length;
-  const dueSoon = inScope.filter((r) => r.open?.status === 'due_soon').length;
+  // KPIs describe the whole cycle, whatever the scope dropdown says; clicking one filters the list.
+  const byStage = (s: DecisionStage) => all.filter((r) => r.stage === s).length;
+  const overdue = all.filter((r) => r.open?.status === 'overdue').length;
+  const dueSoon = all.filter((r) => r.open?.status === 'due_soon').length;
   const mayAdd = canCreate(me, 'decisions', { title: 'x' }, ctxFromTables(t));
 
   const exportCsv = () => {
@@ -89,16 +95,16 @@ export default function Decisions() {
 
       <div className="grid c4 rise" style={{ marginBottom: 18 }}>
         {(['received', 'distributed', 'awaiting_treasury'] as DecisionStage[]).map((s) => (
-          <button key={s} className={`card kpi${stage === s ? ' on' : ''}`} style={{ textAlign: 'start', cursor: 'pointer' }} aria-pressed={stage === s} onClick={() => setStage(stage === s ? '' : s)}>
+          <button key={s} className={`card kpi${stage === s ? ' on' : ''}`} style={{ textAlign: 'start', cursor: 'pointer' }} aria-pressed={stage === s} onClick={() => { setStage(stage === s ? '' : s); setScope('all'); }}>
             <span className="label"><StatusBadge domain="dstage" value={s} /></span>
             <span className="value">{byStage(s)}</span>
             <span className="ctx">באחריות: {DECISION_STAGE_TEXT[s].who}</span>
           </button>
         ))}
-        <button className="card kpi" style={{ textAlign: 'start', cursor: 'pointer' }} aria-pressed={sla === 'overdue'} onClick={() => setSla(sla === 'overdue' ? '' : 'overdue')}>
+        <button className="card kpi" style={{ textAlign: 'start', cursor: 'pointer' }} aria-pressed={sla === 'overdue'} onClick={() => { setSla(sla === 'overdue' ? '' : 'overdue'); setScope('all'); }}>
           <span className="label"><StatusBadge domain="sla" value="overdue" label="סבבים שעבר מועדם" /></span>
           <span className="value">{overdue}</span>
-          <span className="ctx">{dueSoon} נוספים: המועד היום או מחר</span>
+          <span className="ctx">{dueSoon === 0 ? 'אין סבבים שמועדם היום או מחר' : dueSoon === 1 ? 'ועוד סבב אחד שמועדו היום או מחר' : `ועוד ${dueSoon} סבבים שמועדם היום או מחר`}</span>
         </button>
       </div>
 
@@ -153,7 +159,7 @@ export default function Decisions() {
                   <td className="title-cell"><a href={`#/decision/${r.d.id}`}>{r.d.title}</a><div className="muted small">{DECISION_TRACKS[r.d.kind].label}</div></td>
                   <td data-label="חוברת" className="nowrap">{r.d.booklet ? r.d.booklet.split(' — ')[0].replace('חוברת ', '') : '—'} · עמ׳ <span className="num">{r.d.page}</span></td>
                   <td data-label="מורכבות">{r.d.complexity ? <StatusBadge domain="complexity" value={r.d.complexity} /> : <span className="muted">טרם נקבעה</span>}</td>
-                  <td data-label="שלב"><StatusBadge domain="dstage" value={r.stage} />{r.stage !== 'done' && <div className="muted small"><span className="num">{r.days}</span> ימים בשלב</div>}</td>
+                  <td data-label="שלב"><StatusBadge domain="dstage" value={r.stage} />{r.stage !== 'done' && <div className="muted small">{daysHe(r.days)} בשלב</div>}</td>
                   <td data-label="רפרנט" className="nowrap">{r.referent ?? <span className="muted">לא שויך</span>}</td>
                   <td data-label="סבב הערות">{rt ? <StatusBadge domain="sla" value={rt.status} label={rt.text} /> : <span className="muted">טרם הופץ</span>}</td>
                   <td data-label="עמודים" className="nowrap"><span className="num">{r.pages.received ?? '—'}</span>{r.pages.submitted !== undefined && <> ← <span className="num">{r.pages.submitted}</span></>}</td>
@@ -174,13 +180,14 @@ export default function Decisions() {
 
 function NewDecision({ onClose, booklets }: { onClose: () => void; booklets: string[] }) {
   const { me, repo, today } = useStore();
+  const t = useTables();
   const write = useWrite();
-  const [f, setF] = useState({ number: '', title: '', booklet: booklets[0] ?? '', page: '', kind: 'program' as Decision['kind'], memo_date: today, pages_received: '' });
+  const [f, setF] = useState({ number: '', title: '', booklet: booklets[0] ?? '', page: '', kind: 'program' as Decision['kind'], memo_date: '', pages_received: '' });
   const [err, setErr] = useState('');
   const submit = () => {
     if (!f.title.trim() || !f.number.trim() || !Number(f.page)) { setErr('חובה למלא מספר, כותרת ועמוד בחוברת'); return false; }
     const ok = write(() => repo.create('decisions', {
-      cycle_id: 'cy2027', number: f.number.trim(), title: f.title.trim(), booklet: f.booklet.trim() || undefined, page: Number(f.page), kind: f.kind,
+      cycle_id: activeCycle(t), number: f.number.trim(), title: f.title.trim(), booklet: f.booklet.trim() || undefined, page: Number(f.page), kind: f.kind,
       group: f.kind === 'efficiency' ? 'fiscal' : 'structural', budget_linked: f.kind === 'efficiency', memo_date: f.memo_date || undefined,
       pages_received: f.pages_received === '' ? undefined : Number(f.pages_received), stage: 'received', stage_log: [{ stage: 'received', date: today, by: me.id }],
     } as never, me), 'ההחלטה נקלטה בשלב "התקבל מהאוצר"');
@@ -195,7 +202,7 @@ function NewDecision({ onClose, booklets }: { onClose: () => void; booklets: str
         <Field label="כותרת"><input required value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} /></Field>
         <Field label="חוברת"><input list="booklets" value={f.booklet} onChange={(e) => setF({ ...f, booklet: e.target.value })} /><datalist id="booklets">{booklets.map((b) => <option key={b} value={b} />)}</datalist></Field>
         <Field label="מסלול"><select value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value as Decision['kind'] })}>{Object.entries(DECISION_TRACKS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</select></Field>
-        <Field label="תאריך הפצת התזכיר" hint="לא עתידי"><input type="date" max={today} value={f.memo_date} onChange={(e) => setF({ ...f, memo_date: e.target.value })} /></Field>
+        <Field label="תאריך הפצת התזכיר" hint="אם לא ידוע, השאירו ריק. לא עתידי."><input type="date" max={today} value={f.memo_date} onChange={(e) => setF({ ...f, memo_date: e.target.value })} /></Field>
         <Field label="מספר העמודים בהחלטה"><input type="number" min={0} value={f.pages_received} onChange={(e) => setF({ ...f, pages_received: e.target.value })} /></Field>
       </div>
       {err && <p className="errmsg" role="alert">{err}</p>}

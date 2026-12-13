@@ -7,7 +7,7 @@ import { currentStage, rounds } from '../../core/decisions';
 import { DECISION_SLA } from '../../config/decisions';
 import type { LegislativeItem, Person } from '../../core/types';
 import type { Repository } from '../../core/repository';
-import { Card, Empty, fmtDate, Icon, ItemLink, PageHead, SeverityTag, StatusBadge, Term } from '../kit';
+import { Card, daysText, Empty, fmtDate, Icon, ItemLink, PageHead, SeverityTag, StatusBadge, Term } from '../kit';
 import { useStore, useTables, useWrite } from '../store';
 
 /** Confirm "the information is current" for a set of items (one audited change per item + a confirmation row). */
@@ -53,7 +53,7 @@ export function MyWork() {
           <ul className="list">
             {myDecisions.map(({ d, r }) => (
               <li key={d.id}>
-                <StatusBadge domain="sla" value={r.status} label={r.daysLeft! < 0 ? `באיחור ${-r.daysLeft!} ימים` : r.daysLeft === 0 ? 'המענה היום' : `נותרו ${r.daysLeft} ימים`} />
+                <StatusBadge domain="sla" value={r.status} label={r.daysLeft! < 0 ? `באיחור של ${daysText(-r.daysLeft!)}` : r.daysLeft === 0 ? 'המענה היום' : r.daysLeft === 1 ? 'נותר יום אחד' : `נותרו ${daysText(r.daysLeft!)}`} />
                 <div className="grow"><a href={`#/decision/${d.id}`}>{d.number}. {d.title}</a><div className="meta">סבב {r.n} · הופץ {fmtDate(r.distributed)} · מועד מענה {fmtDate(r.due)}</div></div>
               </li>
             ))}

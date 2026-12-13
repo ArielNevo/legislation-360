@@ -316,7 +316,7 @@ function demoAnchorCards(people: Person[]): AnchorCard[] {
       public_indicators: [
         { question: 'האם הכבישים בטוחים יותר?', indicator: 'מספר ההרוגים והפצועים קשה ל-100 אלף תושבים', source: 'הלמ"ס (דמה)' },
         { question: 'האם נהגים נוהגים לאט יותר?', indicator: 'אחוז הנהגים שנוהגים מעל המהירות המותרת', source: 'מדידות מהירות (דמה)' },
-        { question: 'האם הציבור מרגיש שהאכיפה הוגנת?', indicator: 'שיעור הסבורים שהאכיפה הוגנת', source: 'סקר ציבור חוזר (דמה)' },
+        { question: 'האם הציבור מרגיש שהאכיפה הוגנת?', indicator: 'שיעור הסבורים שהאכיפה הוגנת', source: 'סקר ציבור חוזר (דמה)', survey: true },
       ] },
     { ...row('ac3'), decision_id: 'dec3', mechanism: 'procedure', recipient: 'האזרח הפונה לשירות דיגיטלי (דמה)', author_id: author, updated: '2026-12-02', gate_done: 6, gate_total: 10, gate_second: 'שירותים שהוסבו לדיגיטל: 14 מתוך 40 (דמה)',
       anchors: {

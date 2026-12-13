@@ -264,7 +264,7 @@ export interface AnchorEntry {
   explain_finding?: string;
   explain_decision?: string;
 }
-export interface PublicIndicator { question: string; indicator: string; source: string }
+export interface PublicIndicator { question: string; indicator: string; source: string; /** a repeated public survey series (public prism) */ survey?: boolean }
 export interface AnchorCard extends Row {
   decision_id: string;
   mechanism: Mechanism;

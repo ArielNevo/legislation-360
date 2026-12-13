@@ -90,7 +90,7 @@ export function pagesEffect(d: Decision) {
   return { received: r, submitted: s, delta: s - r, pct: Math.round(((s - r) / r) * 100) };
 }
 
-const median = (xs: number[]) => {
+export const median = (xs: number[]) => {
   if (!xs.length) return undefined;
   const s = [...xs].sort((a, b) => a - b);
   return s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2;
@@ -140,9 +140,20 @@ export function decisionProblems(before: Decision | undefined, after: Decision, 
     if (v !== undefined && v !== null && (!Number.isInteger(v) || v < 0 || v > 5000)) errs.push('מספר עמודים חייב להיות מספר שלם לא שלילי');
   }
   if (after.memo_date !== undefined && after.memo_date !== '' && (!ISO.test(after.memo_date) || after.memo_date > today)) errs.push('תאריך הפצת התזכיר חייב להיות תקין ולא עתידי');
+  const firstDate = after.stage_log?.[0]?.date;
+  if (after.memo_date && firstDate && after.memo_date > firstDate) errs.push('תאריך הפצת התזכיר לא יכול להיות אחרי קבלת ההחלטה');
   if (after.referent_id && people.find((p) => p.id === after.referent_id)?.role !== 'referent') errs.push('הרפרנט חייב להיות בעל תפקיד רפרנט');
 
   const log: StageEntry[] = after.stage_log ?? [];
+  // A new decision always opens with a stage log, so it is counted in every view and SLA.
+  if (!before && after.stage === undefined && !log.length) errs.push('החלטה חדשה נפתחת בשלב "התקבל מהאוצר"');
+  // SEC (review H1): an added entry is signed by the actor and dated today. Only the lead or admin may record
+  // an earlier date (e.g. a move that happened before it was entered); the audit trail keeps who did it.
+  const mayBackdate = lead(actor);
+  const checkAdded = (e: StageEntry) => {
+    if (e.by !== actor.id) errs.push('רשומה ביומן השלבים נחתמת בשם המשתמש שמבצע אותה');
+    if (!mayBackdate && e.date !== today) errs.push('מעבר שלב נרשם בתאריך של היום');
+  };
   if (after.stage !== undefined || log.length) {
     if (!log.length) errs.push('חסר יומן שלבים');
     else {
@@ -162,11 +173,13 @@ export function decisionProblems(before: Decision | undefined, after: Decision, 
       const added = log.slice(prev.length);
       if (added.length > 1 && actor.role !== 'admin') errs.push('מעבר אחד בכל פעם');
       if (added.length === 1) {
+        checkAdded(added[0]);
         const from = prev.at(-1)?.stage ?? 'received';
         if (!canMove(actor, { stage: from, referent_id: before.referent_id }, added[0].stage) && actor.role !== 'admin') errs.push('אין לך הרשאה לבצע את המעבר הזה');
         if (added[0].stage === 'distributed' && !after.referent_id) errs.push('יש לשייך רפרנט לפני הפצה');
       }
     } else if (log.length !== 1 && actor.role !== 'admin') errs.push('החלטה חדשה נפתחת בשלב "התקבל מהאוצר"');
+    else if (log.length === 1) checkAdded(log[0]);
   }
   return errs;
 }

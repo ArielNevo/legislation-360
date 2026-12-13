@@ -15,10 +15,13 @@ export function emptyAnchors(): Record<AnchorKey, AnchorEntry> {
 export const gateShare = (c: Pick<AnchorCard, 'gate_done' | 'gate_total'>) =>
   c.gate_total > 0 ? Math.min(1, Math.max(0, c.gate_done / c.gate_total)) : undefined;
 
-/** The gate is closed while fewer than 70% of the milestones are done; with no milestones set it is not judged. */
+/**
+ * The gate is closed while fewer than 70% of the milestones are done. With no milestones set, implementation is
+ * unknown, so the gate counts as closed too: an outcome cannot be attributed to a tool we cannot show was built.
+ */
 export const gateOpen = (c: Pick<AnchorCard, 'gate_done' | 'gate_total'>) => {
   const s = gateShare(c);
-  return s === undefined ? true : s >= GUARDS.gateThreshold;
+  return s !== undefined && s >= GUARDS.gateThreshold;
 };
 
 export interface Effective {
@@ -57,6 +60,8 @@ export const effectiveAll = (c: AnchorCard) => ANCHOR_KEYS.map((k) => effective(
 export function aggregate(c: AnchorCard): { value?: number; reason?: string } {
   const eff = effectiveAll(c);
   if (eff.some((e) => e.score === undefined)) return { reason: 'לא כל העוגנים נמדדו' };
+  if (eff.some((e) => e.needsExplain && !e.explained)) return { reason: 'חסר כרטיס הסבר לציון אדום — אין ציון מצרפי' };
+  if (gateShare(c) === undefined) return { reason: 'לא הוגדרו אבני דרך לשער היישום — אין ציון מצרפי' };
   const ranks = eff.map((e) => (e.certainty ? CERTAINTY[e.certainty].rank : 0));
   const avg = ranks.reduce((a, b) => a + b, 0) / ranks.length;
   if (avg < GUARDS.aggregateMinCertainty) return { reason: 'רמת הוודאות הממוצעת נמוכה מ-B — אין ציון מצרפי' };
@@ -113,7 +118,7 @@ export function cardProblems(c: AnchorCard, opts: { soft?: boolean } = {}): stri
     if (e.needsExplain && !e.explained) out.push(`עוגן ${label(k)}: ציון ${e.score} מחייב כרטיס הסבר`);
   }
   if (c.gate_total <= 0) out.push('שער יישום: לא הוגדרו אבני דרך סטטוטוריות');
-  if (MECHANISMS[c.mechanism]?.survey && !(c.public_indicators ?? []).some((p) => /סקר/.test(p.source))) out.push('פריזמה ציבורית: במנגנון נורמטיבי נדרש מדד סקר חוזר');
+  if (MECHANISMS[c.mechanism]?.survey && !(c.public_indicators ?? []).some((p) => p.survey === true)) out.push('פריזמה ציבורית: במנגנון נורמטיבי נדרש מדד סקר חוזר');
   if (!(c.public_indicators ?? []).length) out.push('חסרים מדדים ציבוריים (3–4, בשפה פשוטה)');
   return out;
 }

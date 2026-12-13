@@ -1,9 +1,9 @@
 // Process analysis of booklet decisions for managers: where the time goes, SLA compliance, pages and effectiveness coverage.
 import { useMemo } from 'react';
 import { DECISION_COMPLEXITY, DECISION_SLA, DECISION_STAGE_TEXT, DECISION_STAGES, DECISION_TRACKS } from '../../config/decisions';
-import { analysis, totalsByStage } from '../../core/decisions';
+import { analysis, median, totalsByStage } from '../../core/decisions';
 import type { DecisionComplexity } from '../../core/types';
-import { Card, Empty, fmtDate, fmtNum, PageHead, StatusBadge, Term } from '../kit';
+import { Card, daysText, Empty, fmtDate, fmtNum, PageHead, StatusBadge, Term } from '../kit';
 import { useStore, useTables } from '../store';
 import { useDecisionRows } from './Decisions';
 
@@ -18,8 +18,7 @@ export default function DecisionAnalysis() {
   // Time by complexity: median total days in the Legal Counsel stage ("distributed") per complexity level.
   const byCx = (Object.keys(DECISION_COMPLEXITY) as DecisionComplexity[]).map((cx) => {
     const ds = rows.filter((r) => r.d.complexity === cx);
-    const days = ds.map((r) => totalsByStage(r.d, today).distributed).filter((x) => x > 0).sort((x, y) => x - y);
-    const med = days.length ? days[Math.floor((days.length - 1) / 2)] : undefined;
+    const med = median(ds.filter((r) => r.d.stage_log?.some((e) => e.stage === 'distributed')).map((r) => totalsByStage(r.d, today).distributed));
     return { cx, n: ds.length, done: ds.filter((r) => r.stage === 'done').length, med };
   });
   const byTrack = (['efficiency', 'program'] as const).map((k) => ({ k, n: rows.filter((r) => r.d.kind === k).length, done: rows.filter((r) => r.d.kind === k && r.stage === 'done').length }));
@@ -61,7 +60,7 @@ export default function DecisionAnalysis() {
             <ul className="list">
               {[...a.overdue, ...a.dueSoon].map(({ decision: d, round: r }) => (
                 <li key={`${d.id}-${r.n}`}>
-                  <StatusBadge domain="sla" value={r.status} label={r.daysLeft! < 0 ? `באיחור ${-r.daysLeft!} ימים` : r.daysLeft === 0 ? 'המענה היום' : 'המענה מחר'} />
+                  <StatusBadge domain="sla" value={r.status} label={r.daysLeft! < 0 ? `באיחור של ${daysText(-r.daysLeft!)}` : r.daysLeft === 0 ? 'המענה היום' : 'המענה מחר'} />
                   <div className="grow"><a href={`#/decision/${d.id}`}>{d.number}. {d.title}</a><div className="meta">סבב {r.n} · הופץ {fmtDate(r.distributed)} · {people(d.referent_id)}</div></div>
                 </li>
               ))}
@@ -93,7 +92,7 @@ export default function DecisionAnalysis() {
 
         <Card id="load" title="עומס רפרנטים" sub="סבבים פתוחים לכל רפרנט, ומהם באיחור">
           {load.length === 0 ? <Empty title="אין סבבים פתוחים" /> : (
-            <ul className="list">{load.map(([id, v]) => <li key={id}><div className="grow">{people(id)}</div><span><span className="num">{v.n}</span> פתוחים</span>{v.overdue > 0 && <StatusBadge domain="sla" value="overdue" label={`${v.overdue} באיחור`} />}</li>)}</ul>
+            <ul className="list">{load.map(([id, v]) => <li key={id}><div className="grow">{people(id)}</div><span>{v.n === 1 ? 'סבב פתוח אחד' : <><span className="num">{v.n}</span> סבבים פתוחים</>}</span>{v.overdue > 0 && <StatusBadge domain="sla" value="overdue" label={v.overdue === 1 ? 'אחד באיחור' : `${v.overdue} באיחור`} />}</li>)}</ul>
           )}
         </Card>
 
