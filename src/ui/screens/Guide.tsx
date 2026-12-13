@@ -4,10 +4,16 @@ import { DECISION_SLA } from '../../config/decisions';
 import { useStore } from '../store';
 
 const BASE = import.meta.env.BASE_URL;
-const SRC = { mp4: `${BASE}media/tutorial.mp4`, webm: `${BASE}media/tutorial.webm`, vtt: `${BASE}media/tutorial.he.vtt`, poster: `${BASE}media/tutorial-poster.jpg` };
+type VideoSet = 'tutorial' | 'tutorial-decisions';
+const src = (n: VideoSet) => ({ mp4: `${BASE}media/${n}.mp4`, webm: `${BASE}media/${n}.webm`, vtt: `${BASE}media/${n}.he.vtt`, poster: `${BASE}media/${n}-poster.jpg` });
+const LABEL: Record<VideoSet, string> = {
+  tutorial: 'סרטון הדרכה: היכרות עם Legislation 360 (כשתי דקות וחצי, עם כתוביות בעברית)',
+  'tutorial-decisions': 'סרטון הדרכה: החלטות החוברת, כרטיסי המדידה ומאגר חוקי ההסדרים (כשתי דקות, עם כתוביות בעברית)',
+};
 
 /** Tutorial video with Hebrew captions (on by default) and a text transcript below it in the guide. */
-export function TutorialVideo({ onPlay }: { onPlay?: () => void }) {
+export function TutorialVideo({ onPlay, set = 'tutorial' }: { onPlay?: () => void; set?: VideoSet }) {
+  const SRC = src(set);
   const ref = useRef<HTMLVideoElement>(null);
   const [missing, setMissing] = useState(false);
   useEffect(() => {
@@ -16,15 +22,19 @@ export function TutorialVideo({ onPlay }: { onPlay?: () => void }) {
     const tr = v.textTracks?.[0];
     if (tr) tr.mode = 'showing';
     // Chapter links in the transcript seek this player.
-    const seek = (e: Event) => { v.currentTime = (e as CustomEvent<number>).detail; v.focus(); void v.play().catch(() => undefined); };
+    const seek = (e: Event) => {
+      const d = (e as CustomEvent<{ set: VideoSet; t: number }>).detail;
+      if (d.set !== set) return;
+      v.currentTime = d.t; v.focus(); void v.play().catch(() => undefined);
+    };
     window.addEventListener('l360:seek', seek);
     return () => window.removeEventListener('l360:seek', seek);
-  }, []);
+  }, [set]);
   if (missing) return <div className="video" style={{ display: 'grid', placeItems: 'center', color: '#fff', padding: 20, textAlign: 'center' }}>הסרטון לא נטען. אפשר לקרוא את התמלול המלא בעמוד "סרטון ומדריך".</div>;
   return (
     <div className="video-wrap">
       <video ref={ref} className="video" controls preload="metadata" poster={SRC.poster} playsInline onPlay={onPlay} onError={() => setMissing(true)}
-        aria-label="סרטון הדרכה: היכרות עם Legislation 360 (כשתי דקות וחצי, עם כתוביות בעברית)">
+        aria-label={LABEL[set]}>
         <source src={SRC.webm} type="video/webm" />
         <source src={SRC.mp4} type="video/mp4" onError={() => setMissing(true)} />
         <track kind="captions" srcLang="he" label="עברית" src={SRC.vtt} default />
@@ -43,34 +53,54 @@ const CHAPTERS: [string, string, number][] = [
   ['אשף כרטיס המדידה', 'שבעה שלבים לפי תפיסת המדידה של יחידת ה-CDO: זיהוי, לוגיקת התערבות, סט מדדים (מכלי ליעד), מידתיות, תוכנית ניטור, הבטחת איכות והחזר השקעה. התוצאה: כרטיס להדפסה ו-JSON למערכת מדדין.', 107.7],
 ];
 
+// Decisions video — narration and start times as produced by scripts/video/assemble.cjs (SET=decisions).
+const CHAPTERS_DECISIONS: [string, string, number][] = [
+  ['פתיחה', 'החלטות החוברת של חוק ההסדרים: איך כל החלטה עוברת מהאוצר לייעוץ וחקיקה ובחזרה, איך עומדים ביעדי הזמן, ואיך יחידת ה-CDO מודדת את האפקטיביות שלה.', 0],
+  ['החלטות ושלבים', 'לכל החלטה: מספר, חוברת ועמוד, מסלול, רמת מורכבות, השלב הנוכחי וכמה ימים היא בו. המספרים בראש המסך לחיצים ומסננים את הרשימה.', 13.5],
+  ['דף ההחלטה ויעדי הזמן', 'ארבעת השלבים והימים בכל שלב. יום עבודה אחד מהפצת התזכיר ועד ההפצה לרפרנט, ארבעה ימים לסבב ההערות הראשון ושלושה לכל סבב נוסף. איחור מסומן במילים, לא רק בצבע.', 31.4],
+  ['הפצה ומענה הרפרנט', 'המתכלל משייך רפרנט ומפיץ. הרפרנט רואה את ההחלטה ב"העבודה שלי" עם מועד המענה, ושולח הערות לאוצר או מסמן "סיום טיפול".', 49.5],
+  ['משרד האוצר', 'נציגי האוצר רואים קודם את ההחלטות שממתינות לתשובתם. תשובה פותחת סבב הערות נוסף. כרטיס המדידה גלוי להם לצפייה בלבד.', 65.4],
+  ['כרטיסי מדידה (CDO)', 'מסך ליחידת ה-CDO עם הצעד הבא לכל החלטה: פתיחת כרטיס, הגדרת מדדים או כרטיס הסבר. ארבעה עוגנים — שירות, אימפקט, כלכלי ומדיניות — עם שומרים שמונעים ציון מטעה.', 79.3],
+  ['ניתוח התהליך', 'איפה הזמן הולך: זמן בכל שלב, עמידה ביעדים, היקף העמודים מההחלטה ועד ההגשה לממשלה, וכמה החלטות מכוסות במדידה.', 97.7],
+  ['חוקי ההסדרים לאורך השנים', 'החוקים הקודמים, תובנות לפי נושא וחיפוש בפרקים, כל שורה עם המקור שלה.', 110.6],
+];
+
+function Chapters({ set, items }: { set: VideoSet; items: [string, string, number][] }) {
+  return (
+    <ol style={{ paddingInlineStart: 20, margin: 0 }}>
+      {items.map(([h, p, t]) => (
+        <li key={h} style={{ marginBottom: 10 }}>
+          <button type="button" className="link-btn" onClick={() => window.dispatchEvent(new CustomEvent('l360:seek', { detail: { set, t } }))} title={`מעבר ל-${fmtTime(t)} בסרטון`}>
+            <span className="num">{fmtTime(t)}</span> <b>{h}.</b>
+          </button> {p}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 const fmtTime = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
 export default function Guide() {
   const { log, me } = useStore();
   return (
     <>
-      <PageHead eyebrow="עזרה" title="סרטון ומדריך" lede="שתי דקות וחצי על המערכת, ואחריהן התמלול המלא בפרקים. הכתוביות בעברית מופעלות כברירת מחדל." />
+      <PageHead eyebrow="עזרה" title="סרטון ומדריך" lede="שני סרטונים קצרים: היכרות עם המערכת, והחלטות החוברת עם המדידה. לכל אחד תמלול בפרקים, והכתוביות בעברית מופעלות כברירת מחדל." />
       <div className="grid c2">
         <Card title="סרטון ההדרכה"><TutorialVideo onPlay={() => log('guide', 'video_play')} /></Card>
-        <Card title="פרקי הסרטון (תמלול)">
-          <ol style={{ paddingInlineStart: 20, margin: 0 }}>
-            {CHAPTERS.map(([h, p, t]) => (
-              <li key={h} style={{ marginBottom: 10 }}>
-                <button type="button" className="link-btn" onClick={() => window.dispatchEvent(new CustomEvent('l360:seek', { detail: t }))} title={`מעבר ל-${fmtTime(t)} בסרטון`}>
-                  <span className="num">{fmtTime(t)}</span> <b>{h}.</b>
-                </button> {p}
-              </li>
-            ))}
-          </ol>
-        </Card>
+        <Card title="פרקי הסרטון (תמלול)"><Chapters set="tutorial" items={CHAPTERS} /></Card>
+      </div>
+      <div className="grid c2">
+        <Card title="סרטון: החלטות החוברת ומדידה"><TutorialVideo set="tutorial-decisions" onPlay={() => log('guide', 'video_play')} /></Card>
+        <Card title="פרקי הסרטון (תמלול)"><Chapters set="tutorial-decisions" items={CHAPTERS_DECISIONS} /></Card>
       </div>
       <Card id="decisions-guide" title="החלטות החוברת — מי עושה מה">
-        <p className="muted small">כל החלטה עוברת ארבעה שלבים. המערכת סופרת ימים קלנדריים בכל שלב ומסמנת סבב הערות שעבר מועדו: {DECISION_SLA.round1Days} ימים בסבב הראשון, {DECISION_SLA.round2Days} בסבבים הבאים.</p>
+        <p className="muted small">כל החלטה עוברת ארבעה שלבים. המערכת סופרת ימים בכל שלב ומסמנת חריגה מהיעד: הפצה לרפרנט תוך יום עבודה אחד מהתזכיר, ומענה בתוך {DECISION_SLA.round1Days} ימים קלנדריים בסבב הראשון ו-{DECISION_SLA.round2Days} בסבבים הבאים.</p>
         <ol className="list">
           <li><StatusBadge domain="dstage" value="received" /><div className="grow"><b>משרד האוצר</b> מגיש החלטה חדשה (מספר, חוברת, עמוד, מסלול, תאריך התזכיר ומספר העמודים). אחר כך ההחלטה מופיעה אצלכם במסך "ממתינות לתשובתכם" כשהיא חוזרת אליכם.</div></li>
           <li><StatusBadge domain="dstage" value="distributed" /><div className="grow"><b>מתכלל חוק ההסדרים</b> קובע מורכבות, משייך רפרנט ומפיץ. ההפצה פותחת סבב הערות.</div></li>
-          <li><StatusBadge domain="dstage" value="awaiting_treasury" /><div className="grow"><b>הרפרנט</b> רואה את ההחלטה ב"העבודה שלי" עם מועד המענה, ולוחץ "הערות נשלחו לאוצר" כשסיים.</div></li>
-          <li><StatusBadge domain="dstage" value="distributed" label="סבב נוסף" /><div className="grow"><b>משרד האוצר</b> לוחץ "תשובות האוצר התקבלו" ומצרף הערה. זה פותח סבב נוסף לרפרנט. המתכלל יכול גם לסיים טיפול.</div></li>
+          <li><StatusBadge domain="dstage" value="awaiting_treasury" /><div className="grow"><b>הרפרנט</b> רואה את ההחלטה ב"העבודה שלי" עם מועד המענה, ולוחץ "הערות נשלחו לאוצר" כשסיים, או "סיום טיפול" כשאין צורך בסבב נוסף.</div></li>
+          <li><StatusBadge domain="dstage" value="distributed" label="סבב נוסף" /><div className="grow"><b>משרד האוצר</b> לוחץ "תשובות האוצר התקבלו" ומצרף הערה. זה פותח סבב נוסף לרפרנט. הרפרנט או המתכלל יכולים גם לסיים טיפול.</div></li>
           <li><StatusBadge domain="dstage" value="done" /><div className="grow"><b>בסיום</b> מזינים את מספר העמודים שהוגש לממשלה, ו<b>יחידת ה-CDO</b> ממלאת את <Term k="anchors">כרטיס ארבעת העוגנים</Term> של ההחלטה.</div></li>
         </ol>
         <p className="small"><a href="#/decisions">לרשימת ההחלטות</a>{me.role !== 'treasury' && <> · <a href="#/decisions-analysis">לניתוח התהליך</a></>}</p>

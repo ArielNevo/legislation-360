@@ -1,12 +1,16 @@
 // Records one clip per scene with Playwright, sized to the narration length.
-// Usage: node record.cjs <sceneIndex|all>
+// Usage: node record.cjs <sceneIndex|all>            (home-page tutorial)
+//        SET=decisions node record.cjs <sceneIndex|all>   (booklet-decisions tutorial)
 const { chromium } = require('playwright');
 const fs = require('fs');
 const { execSync } = require('child_process');
 const DIR = __dirname;
+const SET = process.env.SET || 'tutorial';
+const AUD = SET === 'tutorial' ? `${DIR}/audio` : `${DIR}/audio-${SET}`;
+const RAW = SET === 'tutorial' ? `${DIR}/raw` : `${DIR}/raw-${SET}`;
 const BASE = 'http://localhost:4180/';
 const W = 1280, H = 720;
-const dur = (i) => Number(execSync(`ffprobe -v error -show_entries format=duration -of csv=p=0 ${DIR}/audio/s${i}.mp3`).toString()) + 0.8;
+const dur = (i) => Number(execSync(`ffprobe -v error -show_entries format=duration -of csv=p=0 ${AUD}/s${i}.mp3`).toString()) + 0.8;
 const wait = (p, ms) => p.waitForTimeout(ms);
 
 const OVERLAY = `
@@ -104,27 +108,80 @@ const SCENES = [
     } },
 ];
 
+const SCENES_DECISIONS = [
+  { // 0 intro
+    start: 'decisions', me: 'p01', run: async (p, d) => {
+      await p.evaluate(() => window.tourCard('החלטות החוברת', 'מהאוצר לייעוץ וחקיקה ובחזרה — בזמן, ועם מדידה', 'סיור קצר · נתוני דמה'));
+      await wait(p, d * 0.6); await p.evaluate(() => window.tourCardOff()); await wait(p, 900);
+      await cap(p, '', 'מתכלל חוק ההסדרים · רפרנט · משרד האוצר · יחידת ה-CDO'); await wait(p, d * 0.4 - 900);
+    } },
+  { // 1 list
+    start: 'decisions', me: 'p01', run: async (p, d) => {
+      await cap(p, '1', 'החלטות ושלבים'); await hi(p, 'table.t'); await wait(p, d * 0.45);
+      await hi(p, '.grid:has(.kpi)'); await wait(p, d * 0.35);
+      await clickText(p, '[role=tab]', 'התייעלות'); await hi(p, '[role=tablist]'); await wait(p, d * 0.2);
+    } },
+  { // 2 decision page
+    start: 'decision/dec6', me: 'p01', run: async (p, d) => {
+      await cap(p, '2', 'דף ההחלטה: שלבים, ימים ויעדי זמן'); await hi(p, '.dsteps'); await wait(p, d * 0.4);
+      await p.evaluate(() => document.querySelector('#sla')?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+      await hi(p, '#sla'); await wait(p, d * 0.6);
+    } },
+  { // 3 distribute + referent
+    start: 'decision/dec1', me: 'p01', run: async (p, d) => {
+      await cap(p, '3', 'המתכלל מפיץ לרפרנט'); await clickText(p, 'button', 'הפצה'); await wait(p, d * 0.35);
+      await p.keyboard.press('Escape'); await wait(p, 300);
+      await setMe(p, 'p05'); await p.reload(); await p.waitForSelector('.app'); await p.evaluate(OVERLAY); await go(p, 'mine'); await cap(p, '3', 'אצל הרפרנט: "העבודה שלי"'); await hi(p, '#my-decisions'); await wait(p, d * 0.35);
+      await go(p, 'decision/dec2'); await cap(p, '3', 'שליחת הערות לאוצר — או סיום טיפול'); await hi(p, '#where'); await wait(p, d * 0.3 - 1400);
+    } },
+  { // 4 treasury
+    start: 'decisions', me: 'p61', run: async (p, d) => {
+      await cap(p, '4', 'משרד האוצר: ממתינות לתשובתכם'); await hi(p, 'table.t'); await wait(p, d * 0.45);
+      await go(p, 'decision/dec12'); await cap(p, '4', 'כרטיס המדידה — לצפייה בלבד');
+      await p.evaluate(() => document.querySelector('#anchors')?.scrollIntoView({ behavior: 'smooth', block: 'start' })); await wait(p, d * 0.55 - 700);
+    } },
+  { // 5 CDO desk
+    start: 'cards', me: 'p50', run: async (p, d) => {
+      await cap(p, '5', 'יחידת ה-CDO: כרטיסי מדידה'); await hi(p, 'table.t'); await wait(p, d * 0.4);
+      await go(p, 'decision/dec4/anchors'); await cap(p, '5', 'ארבעה עוגנים עם שומרים'); await wait(p, 900); await hi(p, '.anchors'); await wait(p, d * 0.6 - 1600);
+    } },
+  { // 6 analysis
+    start: 'decisions-analysis', me: 'p01', run: async (p, d) => {
+      await cap(p, '6', 'ניתוח תהליך ההחלטות'); await hi(p, '.grid:has(.kpi)'); await wait(p, d * 0.5); await scroll(p, 800); await wait(p, d * 0.5);
+    } },
+  { // 7 archive
+    start: 'archive', me: 'p01', run: async (p, d) => {
+      await cap(p, '7', 'חוקי ההסדרים לאורך השנים'); await wait(p, d * 0.25);
+      await clickText(p, '[role=tab]', 'נושאים ותובנות'); await wait(p, d * 0.3);
+      await clickText(p, '[role=tab]', 'חיפוש'); await p.fill('input[type=search]', 'נמלים'); await wait(p, d * 0.2);
+      await p.evaluate(() => window.tourCard('החלטות החוברת', 'בזמן · במילים, לא רק בצבע · עם מקור לכל נתון', 'המדריך המלא — בתפריט "עזרה וניהול"')); await wait(p, d * 0.25);
+    } },
+];
+const ACTIVE = SET === 'decisions' ? SCENES_DECISIONS : SCENES;
+const setMe = (p, id) => p.evaluate((id) => localStorage.setItem('l360.me', JSON.stringify(id)), id);
+
 async function record(i) {
   const d = dur(i) * 1000;
   const b = await chromium.launch();
-  const ctx = await b.newContext({ viewport: { width: W, height: H }, recordVideo: { dir: `${DIR}/raw`, size: { width: W, height: H } }, reducedMotion: 'no-preference' });
-  await ctx.addInitScript(() => { try { localStorage.setItem('l360.hero.hidden', '1'); } catch {} });
+  const ctx = await b.newContext({ viewport: { width: W, height: H }, recordVideo: { dir: RAW, size: { width: W, height: H } }, reducedMotion: 'no-preference' });
+  const me = ACTIVE[i].me;
+  await ctx.addInitScript((me) => { try { localStorage.setItem('l360.hero.hidden', '1'); if (me && !sessionStorage.getItem('tour-me')) { localStorage.setItem('l360.me', JSON.stringify(me)); sessionStorage.setItem('tour-me', '1'); } } catch {} }, me);
   const t0 = Date.now();
   const p = await ctx.newPage();
-  await go(p, SCENES[i].start);
+  await go(p, ACTIVE[i].start);
   const offset = (Date.now() - t0) / 1000;
-  await SCENES[i].run(p, d);
+  await ACTIVE[i].run(p, d);
   const video = p.video();
   await ctx.close(); await b.close();
   const src = await video.path();
-  fs.renameSync(src, `${DIR}/raw/s${i}.webm`);
-  fs.writeFileSync(`${DIR}/raw/s${i}.json`, JSON.stringify({ offset, dur: d / 1000 }));
+  fs.renameSync(src, `${RAW}/s${i}.webm`);
+  fs.writeFileSync(`${RAW}/s${i}.json`, JSON.stringify({ offset, dur: d / 1000 }));
   console.log(`scene ${i}: offset ${offset.toFixed(2)}s, length ${(d / 1000).toFixed(2)}s`);
 }
 
 (async () => {
-  fs.mkdirSync(`${DIR}/raw`, { recursive: true });
+  fs.mkdirSync(RAW, { recursive: true });
   const arg = process.argv[2] ?? 'all';
-  const list = arg === 'all' ? SCENES.map((_, i) => i).filter((i) => fs.existsSync(`${DIR}/audio/s${i}.mp3`)) : arg.split(',').map(Number);
+  const list = arg === 'all' ? ACTIVE.map((_, i) => i).filter((i) => fs.existsSync(`${AUD}/s${i}.mp3`)) : arg.split(',').map(Number);
   for (const i of list) await record(i);
 })();

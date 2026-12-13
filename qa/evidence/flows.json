@@ -1,5 +1,5 @@
 {
- "at": "2026-12-13T20:21:07.121Z",
+ "at": "2026-12-13T21:18:57.799Z",
  "results": [
   {
    "name": "landing for \"מתכלל חוק ההסדרים\" → #/dashboard",
@@ -92,9 +92,9 @@
    "detail": "/"
   },
   {
-   "name": "Treasury nav holds only decisions and help",
+   "name": "Treasury nav holds only decisions, measurement cards (read only), the archive and help",
    "ok": true,
-   "detail": "#/decisions,#/guide,#/glossary"
+   "detail": "#/decisions,#/cards,#/archive,#/guide,#/glossary"
   },
   {
    "name": "Treasury typing #/items sees the decisions screen instead",
@@ -127,7 +127,17 @@
    "detail": "איפה ההחלטה עכשיוימים קלנדריים. על השלביםהתקבל מהאוצריום אחדהופץ לרפרנט בייעוץ וחקיקה3 ימים בסך הכולממתינים לתשובות מהאו"
   },
   {
-   "name": "Treasury does not see the anchor card of a decision without one",
+   "name": "Treasury sees the measurement section read-only (no create button)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "the assigned referent may close the decision (\"סיום טיפול\")",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "CDO desk lists decisions with a next step",
    "ok": true,
    "detail": ""
   },

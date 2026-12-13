@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { buildSeed } from '../src/seed/seed';
 import { DEMO_TODAY } from '../src/config/settings';
 import { MemoryRepository } from '../src/core/repository';
-import { analysis, canMove, currentStage, daysInStage, distributionSla, pagesEffect, rounds, spans, totalsByStage } from '../src/core/decisions';
+import { analysis, businessDaysBetween, canMove, currentStage, daysInStage, distributionSla, pagesEffect, rounds, spans, totalsByStage } from '../src/core/decisions';
 import { aggregate, cardProblems, cardStatus, effective, gateOpen, newCard } from '../src/core/anchors';
 import { handle, type Store } from '../src/core/server';
 import { addDays } from '../src/core/rules';
@@ -40,8 +40,13 @@ describe('decision process: time in stage and rounds (calendar days)', () => {
     expect(rounds(dec([['received', -9], ['distributed', -8], ['awaiting_treasury', -4]]), T)[0].status).toBe('on_time');
   });
   it('distribution SLA from the Treasury memo, and page effectiveness', () => {
-    expect(distributionSla(dec([['received', -11], ['distributed', -6]], { memo_date: at(-12) }))).toMatchObject({ days: 6, ok: false });
+    // Business days (Sun–Thu). 2026-11-29 is a Sunday; 2026-12-05 a Saturday.
+    expect(distributionSla(dec([['received', -11], ['distributed', -6]], { memo_date: at(-12) }))).toMatchObject({ days: 4, ok: false });
     expect(distributionSla(dec([['received', -5], ['distributed', -4]], { memo_date: at(-5) }))).toMatchObject({ days: 1, ok: true });
+    // Memo on Thursday, distributed on Sunday: one business day — on time.
+    expect(businessDaysBetween('2026-12-03', '2026-12-06')).toBe(1);
+    expect(businessDaysBetween('2026-12-03', '2026-12-03')).toBe(0);
+    expect(businessDaysBetween('2026-12-03', '2026-12-07')).toBe(2);
     expect(pagesEffect(dec([], { pages_received: 20, pages_submitted: 15 }))).toMatchObject({ delta: -5, pct: -25 });
     expect(pagesEffect(dec([], { pages_received: 20 })).pct).toBeUndefined();
   });
@@ -67,6 +72,11 @@ describe('who may move a decision', () => {
     expect(canMove(p('referent', 'r2'), { stage: 'distributed', referent_id: 'r1' }, 'awaiting_treasury')).toBe(false);
     expect(canMove(p('treasury'), { stage: 'awaiting_treasury' }, 'distributed')).toBe(true);
     expect(canMove(p('treasury'), { stage: 'awaiting_treasury' }, 'done')).toBe(false);
+    // The assigned referent may close the decision from either open stage; another referent may not.
+    expect(canMove(p('referent', 'r1'), { stage: 'distributed', referent_id: 'r1' }, 'done')).toBe(true);
+    expect(canMove(p('referent', 'r1'), { stage: 'awaiting_treasury', referent_id: 'r1' }, 'done')).toBe(true);
+    expect(canMove(p('referent', 'r2'), { stage: 'awaiting_treasury', referent_id: 'r1' }, 'done')).toBe(false);
+    expect(canMove(p('referent', 'r1'), { stage: 'done', referent_id: 'r1' }, 'distributed')).toBe(false);
     expect(canMove(p('treasury'), { stage: 'distributed' }, 'awaiting_treasury')).toBe(false);
     expect(canMove(p('arrangements_lead'), { stage: 'received' }, 'done')).toBe(false); // not an allowed move
   });
@@ -187,7 +197,7 @@ describe('four anchors with guards', () => {
 });
 
 describe('server: Treasury sees only what it needs', () => {
-  it('snapshot holds decisions and anchor cards but no items, tasks or audit of other tables', () => {
+  it('snapshot holds decisions and anchor cards (read only) but no items, tasks or audit of other tables', () => {
     const data = buildSeed();
     let saved = JSON.stringify({ data, audit: [{ id: 'a1', table: 'legislative_items', row_id: 'it01', field: 'title', old_value: 'a', new_value: 'b', actor_id: 'p01', at: '', via: 'direct' }] as AuditEntry[] });
     const store: Store = { load: () => JSON.parse(saved), save: (d: Tables, a: AuditEntry[]) => { saved = JSON.stringify({ data: d, audit: a }); } };
@@ -196,7 +206,7 @@ describe('server: Treasury sees only what it needs', () => {
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     expect(r.data!.decisions.length).toBe(30);
-    expect(r.data!.anchor_cards).toHaveLength(0); // the CDO card is internal to the Ministry of Justice
+    expect(r.data!.anchor_cards.length).toBeGreaterThan(0); // approved: the Treasury may view the CDO cards (read only)
     expect(r.data!.people.length).toBeLessThan(data.people.length);
     expect(r.data!.people.every((p) => p.unit === '')).toBe(true);
     expect(r.data!.legislative_items).toHaveLength(0);

@@ -1,6 +1,6 @@
 // Booklet decisions: process stages, time in stage, comment-round SLA, page effectiveness and indicator coverage.
 // Pure functions over the tables; the UI and the validation layer use the same code.
-import { DECISION_SLA, DECISION_STAGES } from '../config/decisions';
+import { DECISION_SLA, DECISION_STAGES, NON_WORKING_DATES, WEEKEND_DAYS } from '../config/decisions';
 import { cardStatus } from './anchors';
 import { addDays, daysBetween } from './rules';
 import type { AnchorCard, Decision, DecisionStage, Person, StageEntry } from './types';
@@ -23,7 +23,8 @@ export function canMove(actor: Person, d: Pick<Decision, 'stage' | 'referent_id'
   const isRef = actor.role === 'referent' && !!d.referent_id && d.referent_id === actor.id;
   if (from === 'received') return lead(actor);
   if (from === 'distributed') return lead(actor) || isRef;
-  if (from === 'awaiting_treasury') return to === 'distributed' ? lead(actor) || actor.role === 'treasury' : lead(actor);
+  // The referent may close the decision ("סיום טיפול") from either open stage.
+  if (from === 'awaiting_treasury') return to === 'distributed' ? lead(actor) || actor.role === 'treasury' : lead(actor) || isRef;
   return lead(actor); // reopen a finished decision
 }
 
@@ -76,11 +77,21 @@ export function rounds(d: Decision, today: string): Round[] {
   return out;
 }
 
-/** SLA from the Treasury's memo to distribution to the referent. */
+export const isBusinessDay = (iso: string) => !WEEKEND_DAYS.includes(new Date(iso + 'T00:00:00Z').getUTCDay()) && !NON_WORKING_DATES.includes(iso);
+
+/** Business days after `a` up to and including `b` (Sun–Thu, minus listed non-working dates). Same day = 0. */
+export function businessDaysBetween(a: string, b: string): number {
+  if (b <= a) return 0;
+  let n = 0;
+  for (let d = addDays(a, 1); d <= b; d = addDays(d, 1)) if (isBusinessDay(d)) n++;
+  return n;
+}
+
+/** SLA from the Treasury's memo to distribution to the referent, in business days. */
 export function distributionSla(d: Decision) {
   const distributed = d.stage_log?.find((e) => e.stage === 'distributed')?.date;
-  const days = d.memo_date && distributed ? daysBetween(d.memo_date, distributed) : undefined;
-  return { memo: d.memo_date, distributed, days, ok: days === undefined ? undefined : days <= DECISION_SLA.distributionDays };
+  const days = d.memo_date && distributed ? businessDaysBetween(d.memo_date, distributed) : undefined;
+  return { memo: d.memo_date, distributed, days, ok: days === undefined ? undefined : days <= DECISION_SLA.distributionBusinessDays };
 }
 
 /** Effectiveness of the legal work on the text: pages distributed vs pages submitted to the government. */

@@ -25,3 +25,7 @@ data/
 credentials*.json
 service-account*.json
 .clasprc.json
+
+# Video working files (narration clips and raw captures)
+scripts/video/audio*/
+scripts/video/raw*/

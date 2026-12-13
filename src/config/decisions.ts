@@ -1,5 +1,5 @@
 // Booklet decisions (חוברת ההחלטות) in the Legal Counsel & Legislation process: labels and managerial targets.
-// All thresholds live here (CLAUDE.md). Days are CALENDAR days, not business days.
+// All thresholds live here (CLAUDE.md). Comment rounds count CALENDAR days; memo → referent counts BUSINESS days.
 import type { DecisionComplexity, DecisionStage } from '../core/types';
 
 export const DECISION_TRACKS: Record<'efficiency' | 'program', { label: string; short: string }> = {
@@ -23,14 +23,19 @@ export const DECISION_COMPLEXITY: Record<DecisionComplexity, { label: string; or
   high: { label: 'גבוהה', order: 3, note: 'הסדר חדש, תיקונים רבים או השלכות רוחב' },
 };
 
-/** Managerial targets (SLA). Calendar days. */
+/** Managerial targets (SLA). Comment rounds in calendar days; distribution in business days. */
 export const DECISION_SLA = {
   /** Comment round 1: days the referent has to respond from distribution. */
   round1Days: 4,
   /** Comment round 2 and later. */
   round2Days: 3,
-  /** Memo distributed by the Treasury → distributed to the referent. Initial proposal (TODO: לאשר עם מתכלל ההסדרים). */
-  distributionDays: 2,
+  /** Memo distributed by the Treasury → distributed to the referent: one BUSINESS day (approved by the owner, Dec 2026). */
+  distributionBusinessDays: 1,
   /** A response due within this many days counts as "due soon". */
   dueSoonDays: 1,
 };
+
+/** Israeli work week: Friday (5) and Saturday (6) are not business days (Date.getUTCDay numbering). */
+export const WEEKEND_DAYS = [5, 6];
+/** Non-working dates (holidays, election day). Fill per year from the official calendar; empty in the demo. */
+export const NON_WORKING_DATES: string[] = [];

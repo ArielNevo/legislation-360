@@ -8,7 +8,7 @@ import { defaultScenarios } from '../core/measurement';
 import { addDays } from '../core/rules';
 
 export { DEMO_TODAY };
-export const SEED_VERSION = 5; // v5: booklet decisions process (stages, SLA, pages), Treasury users, anchor cards
+export const SEED_VERSION = 6; // v6: every demo person has a distinct name. v5: booklet decisions process (stages, SLA, pages), Treasury users, anchor cards
 const TS = '2026-11-01T08:00:00.000Z';
 const row = (id: string, created = TS): Row => ({ id, version: 1, created_at: created, updated_at: created });
 
@@ -31,7 +31,7 @@ function makePeople(): Person[] {
   let n = 0;
   for (const [role, count] of roles)
     for (let i = 0; i < count; i++, n++)
-      out.push({ ...row(`p${String(n + 1).padStart(2, '0')}`), name: `${FIRST[n % 20]} ${LAST[(n * 7) % 20]}`, role, unit: role === 'drafter' ? UNITS[5] : role === 'measurement_lead' ? UNITS[4] : role === 'treasury' ? 'משרד האוצר – אגף התקציבים (דמה)' : pick(UNITS.slice(0, 4)), active: true });
+      out.push({ ...row(`p${String(n + 1).padStart(2, '0')}`), name: `${FIRST[n % 20]} ${LAST[(n * 7 + Math.floor(n / 20) * 3) % 20]}`, role, unit: role === 'drafter' ? UNITS[5] : role === 'measurement_lead' ? UNITS[4] : role === 'treasury' ? 'משרד האוצר – אגף התקציבים (דמה)' : pick(UNITS.slice(0, 4)), active: true });
   return out; // 62 people (p61–p62: Treasury)
 }
 

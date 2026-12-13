@@ -140,7 +140,7 @@ const asRole = async (p, personId) => { await p.evaluate((id) => localStorage.se
     await as('p61', '');
     check('Treasury lands on #/decisions', p.url().includes('#/decisions') || (await p.textContent('h1')).includes('החלטות'), p.url().split('#')[1]);
     const nav = await p.$$eval('#side-nav a', (as) => as.map((a) => a.getAttribute('href')));
-    check('Treasury nav holds only decisions and help', nav.every((h) => ['#/decisions', '#/guide', '#/glossary'].includes(h)), nav.join(','));
+    check('Treasury nav holds only decisions, measurement cards (read only), the archive and help', nav.every((h) => ['#/decisions', '#/cards', '#/archive', '#/guide', '#/glossary'].includes(h)), nav.join(','));
     await as('p61', 'items');
     check('Treasury typing #/items sees the decisions screen instead', (await p.textContent('h1')).includes('החלטות החוברת'));
     await as('p01', 'decision/dec1');
@@ -161,7 +161,11 @@ const asRole = async (p, personId) => { await p.evaluate((id) => localStorage.se
     await p.click('dialog button[type=submit]'); await p.waitForTimeout(300);
     const where = await p.textContent('#where');
     check('Treasury answer opens round 2 for the referent', where.includes('הופץ לרפרנט') && where.includes('צירפנו תשובות'), where.slice(0, 120));
-    check('Treasury does not see the anchor card of a decision without one', !(await p.$('#anchors')));
+    check('Treasury sees the measurement section read-only (no create button)', !!(await p.$('#anchors')) && !(await p.$('#anchors button:has-text("פתיחת כרטיס עוגנים")')));
+    await as('p05', 'decision/dec2');
+    check('the assigned referent may close the decision ("סיום טיפול")', !!(await p.$('button:has-text("סיום טיפול")')));
+    await as('p50', 'cards');
+    check('CDO desk lists decisions with a next step', (await p.$$eval('table.t tbody tr', (r) => r.length)) > 0 && (await p.textContent('main')).includes('הצעד הבא'));
     await as('p50', 'decision/dec2');
     await p.click('button:has-text("פתיחת כרטיס עוגנים")'); await p.waitForTimeout(300);
     check('CDO opens an anchor card: four anchors shown as "not measured"', (await p.$$eval('#anchors .anchor', (x) => x.length)) === 4 && (await p.textContent('#anchors')).includes('טרם נמדד'));

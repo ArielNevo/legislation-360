@@ -27,6 +27,8 @@ const Admin = lazy(() => import('./screens/Admin'));
 const Decisions = lazy(() => import('./screens/Decisions'));
 const DecisionPage = lazy(() => import('./screens/DecisionPage'));
 const DecisionAnalysis = lazy(() => import('./screens/DecisionAnalysis'));
+const CardsDesk = lazy(() => import('./screens/CardsDesk'));
+const Archive = lazy(() => import('./screens/Archive'));
 import Guide from './screens/Guide';
 
 type R = { key: string; label: string; icon: AnyIcon; C: ComponentType };
@@ -38,7 +40,11 @@ const GROUPS: { label: string; routes: R[] }[] = [
   ] },
   { label: 'החלטות החוברת', routes: [
     { key: 'decisions', label: 'החלטות ושלבים', icon: 'flag', C: Decisions },
+    { key: 'cards', label: 'כרטיסי מדידה (CDO)', icon: 'ruler', C: CardsDesk },
     { key: 'decisions-analysis', label: 'ניתוח תהליך ההחלטות', icon: 'chart', C: DecisionAnalysis },
+  ] },
+  { label: 'מאגר ידע', routes: [
+    { key: 'archive', label: 'חוקי ההסדרים לאורך השנים', icon: 'book', C: Archive },
   ] },
   { label: 'פריטים', routes: [
     { key: 'items', label: 'כל הפריטים', icon: 'list', C: Items },
@@ -61,7 +67,7 @@ const GROUPS: { label: string; routes: R[] }[] = [
 ];
 const ALL = GROUPS.flatMap((g) => g.routes);
 /** Users from the Ministry of Finance see the booklet decisions and the help pages only (least privilege; the server enforces it too). */
-const TREASURY_ROUTES = new Set(['decisions', 'guide', 'glossary']);
+const TREASURY_ROUTES = new Set(['decisions', 'cards', 'archive', 'guide', 'glossary']);
 const allowed = (role: Role, key: string) => role !== 'treasury' || TREASURY_ROUTES.has(key);
 
 /** Where each role lands. */
@@ -154,7 +160,7 @@ export function App() {
       <main className="main" id="main" tabIndex={-1}>
         {study && <Study />}
         <Suspense fallback={<p className="muted">טוען…</p>}>
-          {isItem ? <ItemPage key={rest[0]} id={rest[0]} anchor={rest[1]} /> : isDecision ? <DecisionPage key={rest[0]} id={rest[0]} /> : <Screen key={match.key} />}
+          {isItem ? <ItemPage key={rest[0]} id={rest[0]} anchor={rest[1]} /> : isDecision ? <DecisionPage key={rest[0]} id={rest[0]} anchor={rest[1]} /> : <Screen key={match.key} />}
         </Suspense>
       </main>
       <Feedback screen={isItem ? 'item' : isDecision ? 'decision' : match.key} />

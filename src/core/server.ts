@@ -173,7 +173,7 @@ function visibleAudit(data: Tables, audit: AuditEntry[], me: Person): AuditEntry
 
 /** SEC: least privilege for users from the Ministry of Finance — booklet decisions and what they need to read them. */
 // The CDO effectiveness card (scores, explanation cards, management recommendations) is internal to the Ministry of Justice.
-const TREASURY_TABLES = new Set<TableName>(['cycles', 'people', 'decisions', 'procedure_stages', 'lists']);
+const TREASURY_TABLES = new Set<TableName>(['cycles', 'people', 'decisions', 'anchor_cards', 'procedure_stages', 'lists']);
 
 /** Rows a client receives. Soft-deleted rows stay on the server for the audit trail. */
 function visibleTables(data: Tables, me?: Person): Tables {

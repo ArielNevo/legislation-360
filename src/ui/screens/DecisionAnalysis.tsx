@@ -3,7 +3,7 @@ import { useMemo } from 'react';
 import { DECISION_COMPLEXITY, DECISION_SLA, DECISION_STAGE_TEXT, DECISION_STAGES, DECISION_TRACKS } from '../../config/decisions';
 import { analysis, median, totalsByStage } from '../../core/decisions';
 import type { DecisionComplexity } from '../../core/types';
-import { Card, daysText, Empty, fmtDate, fmtNum, PageHead, StatusBadge, Term } from '../kit';
+import { Card, daysText, Empty, fmtDate, fmtNum, PageHead, StatusBadge, Term, workDaysText } from '../kit';
 import { useStore, useTables } from '../store';
 import { useDecisionRows } from './Decisions';
 
@@ -32,13 +32,13 @@ export default function DecisionAnalysis() {
   return (
     <>
       <PageHead eyebrow="החלטות החוברת" title="ניתוח תהליך ההחלטות"
-        lede={<>איפה הזמן הולך, האם עומדים ב<Term k="sla">יעדי הזמן</Term>, מה קורה להיקף ההחלטות ואיזה חלק מהן מכוסה במדידת אפקטיביות. ימים קלנדריים.</>} />
+        lede={<>איפה הזמן הולך, האם עומדים ב<Term k="sla">יעדי הזמן</Term>, מה קורה להיקף ההחלטות ואיזה חלק מהן מכוסה במדידת אפקטיביות. סבבי הערות נספרים בימים קלנדריים, וההפצה לרפרנט בימי עבודה.</>} />
 
       <div className="grid c4 rise" style={{ marginBottom: 18 }}>
         <div className="card kpi"><span className="label">החלטות בחוברות</span><span className="value">{a.total}</span><span className="ctx">{a.byStage.done} הסתיימו · {a.total - a.byStage.done} בטיפול</span></div>
         <div className="card kpi"><span className="label">סבב ראשון: נענה בזמן</span><span className="value">{pct(a.round1.onTimeRate)}</span><span className="ctx">יעד {DECISION_SLA.round1Days} ימים · {a.round1.closed} סבבים שנסגרו · חציון {fmtNum(a.round1.medianTook, 1)} ימים</span></div>
         <div className="card kpi"><span className="label">סבב שני ואילך: נענה בזמן</span><span className="value">{pct(a.round2.onTimeRate)}</span><span className="ctx">יעד {DECISION_SLA.round2Days} ימים · {a.round2.closed} סבבים שנסגרו</span></div>
-        <div className="card kpi"><span className="label">מהתזכיר עד ההפצה לרפרנט</span><span className="value">{fmtNum(a.distribution.medianDays, 1)}<small>ימים</small></span><span className="ctx">חציון · {pct(a.distribution.onTimeRate)} בתוך {DECISION_SLA.distributionDays} ימים (יעד לאישור)</span></div>
+        <div className="card kpi"><span className="label">מהתזכיר עד ההפצה לרפרנט</span><span className="value">{fmtNum(a.distribution.medianDays, 1)}<small>ימי עבודה</small></span><span className="ctx">חציון · {pct(a.distribution.onTimeRate)} בתוך היעד ({workDaysText(DECISION_SLA.distributionBusinessDays)})</span></div>
       </div>
 
       <div className="grid c2">

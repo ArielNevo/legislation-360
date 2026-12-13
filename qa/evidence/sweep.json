@@ -1,5 +1,5 @@
 {
- "at": "2026-12-13T20:22:30.774Z",
+ "at": "2026-12-13T21:20:19.825Z",
  "base": "http://localhost:4180/",
  "foreignKeys": [],
  "results": [
@@ -202,6 +202,51 @@
    "axe": []
   },
   {
+   "viewport": "1440",
+   "route": "cards",
+   "h1": "כרטיסי מדידה",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "1440",
+   "route": "archive",
+   "h1": "חוקי ההסדרים לאורך השנים",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "1440",
+   "route": "archive?tab=topics",
+   "h1": "חוקי ההסדרים לאורך השנים",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "1440",
+   "route": "archive?tab=search&q=דיור",
+   "h1": "חוקי ההסדרים לאורך השנים",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "1440",
+   "route": "archive?tab=history",
+   "h1": "חוקי ההסדרים לאורך השנים",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
    "viewport": "1024",
    "route": "dashboard",
    "h1": "כל חוק ההסדרים, במקום אחד — ומה הוא השיג בפועל",
@@ -400,6 +445,51 @@
    "axe": []
   },
   {
+   "viewport": "1024",
+   "route": "cards",
+   "h1": "כרטיסי מדידה",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "1024",
+   "route": "archive",
+   "h1": "חוקי ההסדרים לאורך השנים",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "1024",
+   "route": "archive?tab=topics",
+   "h1": "חוקי ההסדרים לאורך השנים",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "1024",
+   "route": "archive?tab=search&q=דיור",
+   "h1": "חוקי ההסדרים לאורך השנים",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "1024",
+   "route": "archive?tab=history",
+   "h1": "חוקי ההסדרים לאורך השנים",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
    "viewport": "768",
    "route": "dashboard",
    "h1": "כל חוק ההסדרים, במקום אחד — ומה הוא השיג בפועל",
@@ -598,6 +688,51 @@
    "axe": []
   },
   {
+   "viewport": "768",
+   "route": "cards",
+   "h1": "כרטיסי מדידה",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "768",
+   "route": "archive",
+   "h1": "חוקי ההסדרים לאורך השנים",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "768",
+   "route": "archive?tab=topics",
+   "h1": "חוקי ההסדרים לאורך השנים",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "768",
+   "route": "archive?tab=search&q=דיור",
+   "h1": "חוקי ההסדרים לאורך השנים",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "768",
+   "route": "archive?tab=history",
+   "h1": "חוקי ההסדרים לאורך השנים",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
    "viewport": "390",
    "route": "dashboard",
    "h1": "כל חוק ההסדרים, במקום אחד — ומה הוא השיג בפועל",
@@ -790,6 +925,51 @@
    "viewport": "390",
    "route": "decisions-analysis",
    "h1": "ניתוח תהליך ההחלטות",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "390",
+   "route": "cards",
+   "h1": "כרטיסי מדידה",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "390",
+   "route": "archive",
+   "h1": "חוקי ההסדרים לאורך השנים",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "390",
+   "route": "archive?tab=topics",
+   "h1": "חוקי ההסדרים לאורך השנים",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "390",
+   "route": "archive?tab=search&q=דיור",
+   "h1": "חוקי ההסדרים לאורך השנים",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "390",
+   "route": "archive?tab=history",
+   "h1": "חוקי ההסדרים לאורך השנים",
    "overflowPx": 0,
    "otherKeyIntact": true,
    "errors": [],

@@ -1,10 +1,10 @@
 // One booklet decision: where it is, how long in each stage, comment rounds against the SLA, pages, and its effectiveness card.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { DECISION_COMPLEXITY, DECISION_SLA, DECISION_STAGE_TEXT, DECISION_STAGES, DECISION_TRACKS } from '../../config/decisions';
 import { canWrite, ctxFromTables, ROLE_LABELS } from '../../core/permissions';
 import { canMove, currentStage, distributionSla, pagesEffect, rounds, spans, STAGE_MOVES, totalsByStage } from '../../core/decisions';
 import type { Decision, DecisionStage } from '../../core/types';
-import { Card, daysHe, daysText, Drawer, Empty, Field, fmtDate, Icon, Modal, PageHead, StatusBadge, Term } from '../kit';
+import { Card, daysHe, daysText, Drawer, Empty, Field, fmtDate, Icon, Modal, PageHead, StatusBadge, Term, workDaysText } from '../kit';
 import { useStore, useTables, useWrite } from '../store';
 import { AnchorPanel } from '../anchors';
 
@@ -17,8 +17,9 @@ const MOVE_LABEL: Record<string, string> = {
   'done>distributed': 'פתיחה מחדש — הפצה לרפרנט',
 };
 
-export default function DecisionPage({ id }: { id: string }) {
+export default function DecisionPage({ id, anchor }: { id: string; anchor?: string }) {
   const { me, today } = useStore();
+  useEffect(() => { if (anchor) requestAnimationFrame(() => document.getElementById(anchor)?.scrollIntoView({ block: 'start' })); }, [anchor]);
   const t = useTables();
   const d = t.decisions.find((x) => x.id === id && !x.deleted_at);
   const [move, setMove] = useState<DecisionStage | null>(null);
@@ -75,7 +76,7 @@ export default function DecisionPage({ id }: { id: string }) {
           <dl className="kv">
             <dt>הפצת התזכיר על ידי האוצר</dt><dd className="num">{fmtDate(d.memo_date)}</dd>
             <dt>הפצה לרפרנט</dt><dd className="num">{fmtDate(dist.distributed)}</dd>
-            <dt>מהתזכיר עד ההפצה</dt><dd>{dist.days === undefined ? <span className="muted">טרם</span> : <StatusBadge domain="sla" value={dist.ok ? 'on_time' : 'late'} label={`${dist.ok ? 'בזמן' : 'באיחור'}: ${daysText(dist.days)} (יעד ${daysText(DECISION_SLA.distributionDays)})`} />}</dd>
+            <dt>מהתזכיר עד ההפצה</dt><dd>{dist.days === undefined ? <span className="muted">טרם</span> : <StatusBadge domain="sla" value={dist.ok ? 'on_time' : 'late'} label={`${dist.ok ? 'בזמן' : 'באיחור'}: ${workDaysText(dist.days)} (יעד: ${workDaysText(DECISION_SLA.distributionBusinessDays)})`} />}</dd>
           </dl>
           {rs.length === 0 ? <p className="muted">ההחלטה טרם הופצה לרפרנט, ולכן אין עדיין סבבי הערות.</p> : (
             <div className="table-wrap" tabIndex={0} role="region" aria-label="סבבי הערות" style={{ marginTop: 12 }}>
@@ -115,7 +116,7 @@ export default function DecisionPage({ id }: { id: string }) {
         </div>
       </Card>
 
-      {me.role !== 'treasury' && <AnchorPanel decision={d} />}
+      <AnchorPanel decision={d} />
 
       {move && <MoveDialog d={d} to={move} onClose={() => setMove(null)} />}
       {edit && <EditDecision d={d} onClose={() => setEdit(false)} />}

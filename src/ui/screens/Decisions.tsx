@@ -150,7 +150,7 @@ export default function Decisions() {
             <thead><tr>
               <th scope="col">מס׳</th><th scope="col">החלטה</th><th scope="col"><Term k="booklet">חוברת</Term></th>
               <th scope="col"><Term k="complexity">מורכבות</Term></th><th scope="col">שלב</th><th scope="col">רפרנט</th><th scope="col"><Term k="comment_round">סבב הערות</Term></th>
-              <th scope="col"><Term k="pages_effect">עמודים</Term></th>{!treasury && <th scope="col"><Term k="anchors">מדידה</Term></th>}
+              <th scope="col"><Term k="pages_effect">עמודים</Term></th><th scope="col"><Term k="anchors">מדידה</Term></th>
             </tr></thead>
             <tbody>
               {rows.map((r) => { const rt = roundText(r); return (
@@ -163,7 +163,7 @@ export default function Decisions() {
                   <td data-label="רפרנט" className="nowrap">{r.referent ?? <span className="muted">לא שויך</span>}</td>
                   <td data-label="סבב הערות">{rt ? <StatusBadge domain="sla" value={rt.status} label={rt.text} /> : <span className="muted">טרם הופץ</span>}</td>
                   <td data-label="עמודים" className="nowrap"><span className="num">{r.pages.received ?? '—'}</span>{r.pages.submitted !== undefined && <> ← <span className="num">{r.pages.submitted}</span></>}</td>
-                  {!treasury && <td data-label="מדידה"><StatusBadge domain="acard" value={r.card.state} /></td>}
+                  <td data-label="מדידה"><StatusBadge domain="acard" value={r.card.state} /></td>
                 </tr>
               ); })}
             </tbody>
@@ -171,7 +171,7 @@ export default function Decisions() {
         </div>
       )}
       <p className="muted small" style={{ marginTop: 12 }}>
-        עמודים: כפי שההחלטה התקבלה בייעוץ וחקיקה ← כפי שהוגשה לממשלה. {treasury ? `אתם צופים בתור ${ROLE_LABELS.treasury}: רואים את ההחלטות בלבד, ועונים על הערות כשההחלטה ממתינה לכם.` : ''}
+        עמודים: כפי שההחלטה התקבלה בייעוץ וחקיקה ← כפי שהוגשה לממשלה. {treasury ? `אתם צופים בתור ${ROLE_LABELS.treasury}: רואים את ההחלטות ואת כרטיסי המדידה (לצפייה), ועונים על הערות כשההחלטה ממתינה לכם.` : ''}
       </p>
       {adding && <NewDecision onClose={() => setAdding(false)} booklets={booklets} />}
     </>

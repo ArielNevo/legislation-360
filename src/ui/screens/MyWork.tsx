@@ -4,6 +4,7 @@ import { activeUnits, daysBetween, EXCEPTION_ACTION, EXCEPTION_LABELS, findExcep
 import { THRESHOLDS } from '../../config/settings';
 import { pendingSuggestions } from '../../core/ai';
 import { currentStage, rounds } from '../../core/decisions';
+import { cardStatus } from '../../core/anchors';
 import { DECISION_SLA } from '../../config/decisions';
 import type { LegislativeItem, Person } from '../../core/types';
 import type { Repository } from '../../core/repository';
@@ -41,6 +42,7 @@ export function MyWork() {
   const gatesToReview = canApproveGate(me) ? t.measurement_gates.filter((g) => g.state === 'submitted') : [];
   const myDecisions = t.decisions.filter((d) => !d.deleted_at && d.referent_id === me.id && currentStage(d) === 'distributed')
     .map((d) => ({ d, r: rounds(d, today).at(-1)! })).filter((x) => x.r && !x.r.responded).sort((a, b) => a.r.due.localeCompare(b.r.due));
+  const cardsTodo = me.role === 'measurement_lead' ? t.decisions.filter((d) => !d.deleted_at && cardStatus(t.anchor_cards.find((c) => c.decision_id === d.id && !c.deleted_at)).state !== 'complete').length : 0;
   const aiPending = me.role === 'measurement_lead' || me.role === 'arrangements_lead' || me.role === 'admin' ? pendingSuggestions(t).length : 0;
 
   return (
@@ -58,6 +60,12 @@ export function MyWork() {
               </li>
             ))}
           </ul>
+        </Card>
+      )}
+
+      {cardsTodo > 0 && (
+        <Card id="my-cards" title="כרטיסי מדידה לטיפול" sub={`${cardsTodo} החלטות בחוברת עדיין בלי כרטיס שלם`} aside={<a className="btn ghost sm" href="#/cards">לכרטיסי המדידה</a>}>
+          <p className="small muted">ברשימה מופיע לכל החלטה הצעד הבא: פתיחת כרטיס, הגדרת מדדים או כרטיס הסבר לציון אדום.</p>
         </Card>
       )}
 
