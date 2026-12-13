@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Card, Icon, PageHead, Term } from '../kit';
+import { Card, Icon, PageHead, StatusBadge, Term } from '../kit';
+import { DECISION_SLA } from '../../config/decisions';
 import { useStore } from '../store';
 
 const BASE = import.meta.env.BASE_URL;
@@ -45,7 +46,7 @@ const CHAPTERS: [string, string, number][] = [
 const fmtTime = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
 export default function Guide() {
-  const { log } = useStore();
+  const { log, me } = useStore();
   return (
     <>
       <PageHead eyebrow="עזרה" title="סרטון ומדריך" lede="שתי דקות וחצי על המערכת, ואחריהן התמלול המלא בפרקים. הכתוביות בעברית מופעלות כברירת מחדל." />
@@ -63,6 +64,17 @@ export default function Guide() {
           </ol>
         </Card>
       </div>
+      <Card id="decisions-guide" title="החלטות החוברת — מי עושה מה">
+        <p className="muted small">כל החלטה עוברת ארבעה שלבים. המערכת סופרת ימים קלנדריים בכל שלב ומסמנת סבב הערות שעבר מועדו: {DECISION_SLA.round1Days} ימים בסבב הראשון, {DECISION_SLA.round2Days} בסבבים הבאים.</p>
+        <ol className="list">
+          <li><StatusBadge domain="dstage" value="received" /><div className="grow"><b>משרד האוצר</b> מגיש החלטה חדשה (מספר, חוברת, עמוד, מסלול, תאריך התזכיר ומספר העמודים). אחר כך ההחלטה מופיעה אצלכם במסך "ממתינות לתשובתכם" כשהיא חוזרת אליכם.</div></li>
+          <li><StatusBadge domain="dstage" value="distributed" /><div className="grow"><b>מתכלל חוק ההסדרים</b> קובע מורכבות, משייך רפרנט ומפיץ. ההפצה פותחת סבב הערות.</div></li>
+          <li><StatusBadge domain="dstage" value="awaiting_treasury" /><div className="grow"><b>הרפרנט</b> רואה את ההחלטה ב"העבודה שלי" עם מועד המענה, ולוחץ "הערות נשלחו לאוצר" כשסיים.</div></li>
+          <li><StatusBadge domain="dstage" value="distributed" label="סבב נוסף" /><div className="grow"><b>משרד האוצר</b> לוחץ "תשובות האוצר התקבלו" ומצרף הערה. זה פותח סבב נוסף לרפרנט. המתכלל יכול גם לסיים טיפול.</div></li>
+          <li><StatusBadge domain="dstage" value="done" /><div className="grow"><b>בסיום</b> מזינים את מספר העמודים שהוגש לממשלה, ו<b>יחידת ה-CDO</b> ממלאת את <Term k="anchors">כרטיס ארבעת העוגנים</Term> של ההחלטה.</div></li>
+        </ol>
+        <p className="small"><a href="#/decisions">לרשימת ההחלטות</a>{me.role !== 'treasury' && <> · <a href="#/decisions-analysis">לניתוח התהליך</a></>}</p>
+      </Card>
       <Card title="שלושה עקרונות">
         <ul className="list">
           <li><Icon name="check" /><div className="grow"><b>מחושב, לא מנוחש.</b> כל מספר במערכת מחושב מהנתונים בכלל קבוע שמופיע ב<a href="#/metrics">מילון המדדים</a>. הצעות של מנוע ה-AI נכנסות רק אחרי אישור של אדם.</div></li>
