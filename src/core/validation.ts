@@ -1,5 +1,7 @@
 // Centralised lifecycle rules and validation. Called by the Repository before every write.
-import type { GateState, Indicator, MeasurementGate, Person, TableName, Tables } from './types';
+import type { AnchorCard, Decision, GateState, Indicator, MeasurementGate, Person, TableName, Tables } from './types';
+import { decisionProblems } from './decisions';
+import { cardProblems } from './anchors';
 import { isMissing, TOOL_TYPES, GOAL_TYPES } from './types';
 import { canApproveGate } from './permissions';
 import { INDICATOR_LIMITS } from '../config/measurement';
@@ -169,6 +171,18 @@ export function validateWrite(
       const item = t.legislative_items.find((i) => i.id === after.item_id);
       if (!item?.commencement_date) errs.push('בדיקה בדיעבד אפשרית רק לחוק שנכנס לתוקף');
       if (!['achieved', 'partial', 'not_achieved', 'undetermined'].includes(String(after.conclusion))) errs.push('מסקנה לא חוקית');
+      break;
+    }
+    case 'decisions':
+      if (!after.deleted_at) errs.push(...decisionProblems(before as unknown as Decision | undefined, after as unknown as Decision, actor, today, t.people));
+      break;
+    case 'anchor_cards': {
+      const c = after as unknown as AnchorCard;
+      errs.push(...cardProblems(c));
+      if (c.decision_id && !t.decisions.some((d) => d.id === c.decision_id && !d.deleted_at)) errs.push('ההחלטה של כרטיס העוגנים לא קיימת');
+      if (before && before.decision_id !== c.decision_id) errs.push('אי אפשר להעביר כרטיס עוגנים להחלטה אחרת');
+      if (!c.deleted_at && t.anchor_cards.some((x) => !x.deleted_at && x.id !== c.id && x.decision_id === c.decision_id)) errs.push('להחלטה כבר יש כרטיס עוגנים');
+      for (const pi of c.public_indicators ?? []) if (!String(pi?.indicator ?? '').trim()) { errs.push('מדד ציבורי בלי ניסוח'); break; }
       break;
     }
     case 'indicator_targets':

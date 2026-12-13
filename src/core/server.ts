@@ -34,7 +34,7 @@ const isTable = (t: unknown): t is TableName => typeof t === 'string' && (TABLE_
 export const MAX_STRING = 20000;
 const FIELD_RE = /^[a-z][a-z0-9_]{0,40}$/;
 /** Fields whose value is an object by design. Everything else is a primitive or an array of primitives. */
-const OBJECT_FIELDS = new Set(['origin', 'target_dates', 'benchmark', 'thresholds', 'identification', 'chain', 'proportionality', 'monitoring', 'roi', 'payload', 'decisions']);
+const OBJECT_FIELDS = new Set(['origin', 'target_dates', 'benchmark', 'thresholds', 'identification', 'chain', 'proportionality', 'monitoring', 'roi', 'payload', 'decisions', 'anchors', 'public_indicators', 'stage_log']);
 /** Fields that legitimately hold either a number or a text state (e.g. baseline: number | "יש למדוד"). */
 const MIXED_FIELDS = new Set(['baseline']);
 const isMissingState = (v: unknown) => !!v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length === 1 && ['unknown', 'not_relevant', 'not_done'].includes((v as { missing?: unknown }).missing as string);
@@ -120,7 +120,7 @@ export function handle(store: Store, op: Op, identity: string | null | undefined
   if (!me) return { ok: false, error: { type: 'unknown_user', message: 'המשתמש אינו מוכר במערכת. פנו למנהל המערכת.' } };
   if (!op || typeof op !== 'object') return bad('בקשה לא תקינה');
   // The server's business date travels with the snapshot, so the client never computes with a different 'today' (N1).
-  if (op.kind === 'snapshot') return { ok: true, me, data: visibleTables(data), audit: visibleAudit(data, audit, me), today };
+  if (op.kind === 'snapshot') return { ok: true, me, data: visibleTables(data, me), audit: visibleAudit(data, audit, me), today };
 
   let dirty = false;
   const repo = new MemoryRepository(data, { today, onChange: () => { dirty = true; } }, audit);
@@ -168,10 +168,16 @@ function visibleAudit(data: Tables, audit: AuditEntry[], me: Person): AuditEntry
   if (me.role === 'admin') return audit;
   const deleted = new Set<string>();
   for (const t of TABLE_NAMES) for (const r of (data[t] ?? []) as { id: string; deleted_at?: string }[]) if (r.deleted_at) deleted.add(`${t}:${r.id}`);
-  return audit.filter((e) => !deleted.has(`${e.table}:${e.row_id}`));
+  return audit.filter((e) => !deleted.has(`${e.table}:${e.row_id}`) && (me.role !== 'treasury' || (TREASURY_TABLES.has(e.table as TableName) && e.table !== 'people')));
 }
 
+/** SEC: least privilege for users from the Ministry of Finance — booklet decisions and what they need to read them. */
+const TREASURY_TABLES = new Set<TableName>(['cycles', 'people', 'decisions', 'anchor_cards', 'procedure_stages', 'lists']);
+
 /** Rows a client receives. Soft-deleted rows stay on the server for the audit trail. */
-function visibleTables(data: Tables): Tables {
-  return Object.fromEntries(TABLE_NAMES.map((t) => [t, ((data[t] ?? []) as { deleted_at?: string }[]).filter((r) => !r.deleted_at)])) as unknown as Tables;
+function visibleTables(data: Tables, me?: Person): Tables {
+  const out = Object.fromEntries(TABLE_NAMES.map((t) => [t, me?.role === 'treasury' && !TREASURY_TABLES.has(t) ? [] : ((data[t] ?? []) as { deleted_at?: string }[]).filter((r) => !r.deleted_at)])) as unknown as Tables;
+  // People: names and roles only (no unit details beyond what the decision screens show).
+  if (me?.role === 'treasury') out.people = out.people.map((p) => ({ id: p.id, version: p.version, created_at: p.created_at, updated_at: p.updated_at, name: p.name, role: p.role, unit: p.unit, active: p.active }) as Person);
+  return out;
 }

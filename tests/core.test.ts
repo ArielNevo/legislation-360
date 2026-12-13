@@ -18,9 +18,9 @@ const setup = () => {
 };
 
 describe('seed', () => {
-  it('has 60 people, 32 items and 3 laws in force', () => {
+  it('has 62 people (2 from the Treasury), 32 items and 3 laws in force', () => {
     const { t } = setup();
-    expect(t.people).toHaveLength(60);
+    expect(t.people).toHaveLength(62);
     expect(t.legislative_items).toHaveLength(32);
     expect(t.legislative_items.filter((i) => i.commencement_date)).toHaveLength(3);
   });

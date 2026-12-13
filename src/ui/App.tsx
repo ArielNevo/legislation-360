@@ -57,7 +57,7 @@ const ALL = GROUPS.flatMap((g) => g.routes);
 /** Where each role lands. */
 export const LANDING: Record<Role, string> = {
   arrangements_lead: 'dashboard', management: 'dashboard', referent: 'mine', drafter: 'mine',
-  drafting_lead: 'drafting', measurement_lead: 'effectiveness', admin: 'admin', ministry_viewer: 'dashboard',
+  drafting_lead: 'drafting', measurement_lead: 'effectiveness', admin: 'admin', ministry_viewer: 'dashboard', treasury: 'decisions',
 };
 
 function useRoute() {

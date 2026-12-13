@@ -1,13 +1,14 @@
 // Fictional demo data only. All names and topics are invented. No real ministry data.
 import type {
-  Assignment, CoordinationRequest, Decision, DecisionNeeded, Indicator, IndicatorTarget, LegislativeItem, MeasurementCard,
-  MeasurementGate, Milestone, Observation, Person, ProcedureStage, Role, Row, Tables, Task,
+  AnchorCard, AnchorEntry, Assignment, CoordinationRequest, Decision, DecisionNeeded, Indicator, IndicatorTarget, LegislativeItem, MeasurementCard,
+  DecisionStage, MeasurementGate, Milestone, Observation, Person, ProcedureStage, Role, Row, Tables, Task,
 } from '../core/types';
 import { DEMO_TODAY } from '../config/settings';
 import { defaultScenarios } from '../core/measurement';
+import { addDays } from '../core/rules';
 
 export { DEMO_TODAY };
-export const SEED_VERSION = 4; // v4: ia4 without invented thresholds/baseline date
+export const SEED_VERSION = 5; // v5: booklet decisions process (stages, SLA, pages), Treasury users, anchor cards
 const TS = '2026-11-01T08:00:00.000Z';
 const row = (id: string, created = TS): Row => ({ id, version: 1, created_at: created, updated_at: created });
 
@@ -24,14 +25,14 @@ export const PARTIES = ['אגף התקציבים', 'רשות התחרות', 'מ�
 function makePeople(): Person[] {
   const roles: [Role, number][] = [
     ['arrangements_lead', 2], ['drafting_lead', 1], ['referent', 34], ['drafter', 12],
-    ['measurement_lead', 3], ['management', 4], ['admin', 2], ['ministry_viewer', 2],
+    ['measurement_lead', 3], ['management', 4], ['admin', 2], ['ministry_viewer', 2], ['treasury', 2],
   ];
   const out: Person[] = [];
   let n = 0;
   for (const [role, count] of roles)
     for (let i = 0; i < count; i++, n++)
-      out.push({ ...row(`p${String(n + 1).padStart(2, '0')}`), name: `${FIRST[n % 20]} ${LAST[(n * 7) % 20]}`, role, unit: role === 'drafter' ? UNITS[5] : role === 'measurement_lead' ? UNITS[4] : pick(UNITS.slice(0, 4)), active: true });
-  return out; // 60 people
+      out.push({ ...row(`p${String(n + 1).padStart(2, '0')}`), name: `${FIRST[n % 20]} ${LAST[(n * 7) % 20]}`, role, unit: role === 'drafter' ? UNITS[5] : role === 'measurement_lead' ? UNITS[4] : role === 'treasury' ? 'משרד האוצר – אגף התקציבים (דמה)' : pick(UNITS.slice(0, 4)), active: true });
+  return out; // 62 people (p61–p62: Treasury)
 }
 
 const STAGES: [string, ProcedureStage['group']][] = [
@@ -52,6 +53,41 @@ const TOPICS = [
 ];
 const MINISTRIES = ['משרד האוצר', 'משרד הכלכלה', 'משרד התחבורה', 'משרד הבריאות', 'משרד הפנים', 'משרד המשפטים'];
 
+/**
+ * Process data of a booklet decision (fictional). Dates are offsets from DEMO_TODAY so the demo always shows
+ * a mix: just received, open rounds, overdue, due soon, waiting for the Treasury, a second round, done.
+ */
+const PROCESS: { log: [DecisionStage, number][]; memo: number }[] = [
+  { memo: -3, log: [['received', -2]] },
+  { memo: -6, log: [['received', -5], ['distributed', -2]] },
+  { memo: -11, log: [['received', -10], ['distributed', -7]] },
+  { memo: -5, log: [['received', -4], ['distributed', -3]] },
+  { memo: -15, log: [['received', -14], ['distributed', -12], ['awaiting_treasury', -9]] },
+  { memo: -21, log: [['received', -20], ['distributed', -18], ['awaiting_treasury', -13], ['distributed', -4]] },
+  { memo: -23, log: [['received', -22], ['distributed', -20], ['awaiting_treasury', -16], ['distributed', -8], ['awaiting_treasury', -6]] },
+  { memo: -31, log: [['received', -30], ['distributed', -28], ['awaiting_treasury', -25], ['done', -15]] },
+  { memo: -36, log: [['received', -35], ['distributed', -33], ['awaiting_treasury', -30], ['distributed', -24], ['awaiting_treasury', -21], ['done', -12]] },
+  { memo: -12, log: [['received', -11], ['distributed', -6], ['awaiting_treasury', -3]] },
+];
+const BOOKLETS = ['חוברת א׳ — שינויים מבניים', 'חוברת ב׳ — התייעלות והתאמות תקציב'];
+function decisionProcess(i: number, ref: Person[]): Partial<Decision> {
+  const p = PROCESS[(i * 3) % PROCESS.length];
+  const at = (d: number) => addDays(DEMO_TODAY, d);
+  const stage_log = p.log.map(([stage, d]) => ({ stage, date: at(d) }));
+  const done = stage_log.at(-1)!.stage === 'done';
+  const received = 4 + ((i * 7) % 22);
+  return {
+    booklet: BOOKLETS[i % 2],
+    complexity: (['policy', 'medium', 'high'] as const)[(i * 2 + (i > 13 ? 1 : 0)) % 3],
+    stage: stage_log.at(-1)!.stage,
+    stage_log,
+    memo_date: at(p.memo),
+    referent_id: stage_log.length > 1 || i % 2 ? ref[(i * 5) % ref.length].id : undefined,
+    pages_received: received,
+    pages_submitted: done ? Math.max(2, received - 1 - (i % 5)) : undefined,
+  };
+}
+
 function makeItems(people: Person[]) {
   const ref = people.filter((p) => p.role === 'referent');
   const dr = people.filter((p) => p.role === 'drafter');
@@ -59,7 +95,7 @@ function makeItems(people: Person[]) {
   const items: LegislativeItem[] = [];
   TOPICS.forEach((title, i) => {
     const id = `it${String(i + 1).padStart(2, '0')}`;
-    decisions.push({ ...row(`dec${i + 1}`), cycle_id: 'cy2027', number: `${i + 1}`, title, page: 3 + i * 2, kind: i % 3 ? 'program' : 'efficiency', group: i % 2 ? 'fiscal' : 'structural', budget_linked: i % 4 !== 0 });
+    decisions.push({ ...row(`dec${i + 1}`), cycle_id: 'cy2027', number: `${i + 1}`, title, page: 3 + i * 2, kind: i % 3 ? 'program' : 'efficiency', group: i % 2 ? 'fiscal' : 'structural', budget_linked: i % 4 !== 0, ...decisionProcess(i, ref) });
     const stage = Math.min(11, Math.floor(rnd() * 11) + 1);
     const pages = 8 + Math.floor(rnd() * 30);
     items.push({
@@ -242,6 +278,7 @@ export function buildSeed(): Tables {
     observations: enacted.observations,
     ex_post_reviews: [],
     measurement_cards: [exampleCard()],
+    anchor_cards: demoAnchorCards(people),
     ai_suggestions: [],
     import_batches: [],
     confirmations: [],
@@ -249,4 +286,55 @@ export function buildSeed(): Tables {
       ...['primary', 'amendment', 'temporary', 'regulations', 'gov_decision', 'national_program'].map((v, i) => ({ ...row(`ls_t${i}`), list: 'legislation_type', value: v, label: v, order: i })),
     ],
   };
+}
+
+/** Demo effectiveness cards ("four anchors with guards"). All values are fictional (דמה) and show the guards at work. */
+function demoAnchorCards(people: Person[]): AnchorCard[] {
+  const author = people.find((p) => p.role === 'measurement_lead')!.id;
+  const A = (indicator: string, x: Partial<AnchorEntry> = {}): AnchorEntry => ({ indicator, ...x });
+  return [
+    { ...row('ac1'), decision_id: 'dec4', mechanism: 'regulation', recipient: 'בעלי עסקים המבקשים רישיון (דמה)', author_id: author, updated: '2026-12-08', gate_done: 8, gate_total: 10, gate_second: 'הפעלת מערכת הרישוי המקוונת ב-12 מתוך 15 רשויות (דמה)',
+      anchors: {
+        service: A('אחוז החלטות רישוי שניתנו בתוך המועד הסטטוטורי (דמה)', { source: 'מערכת רישוי עסקים – משרד הפנים (דמה)', baseline: '61% (2025, דמה)', target: '90%', score: 3, certainty: 'B', leading: 'זמן חציוני להחלטה (ימים)', balancing: 'שיעור דחיות בשל "תיק לא שלם"', balancing_status: 'green' }),
+        impact: A('ימי המתנה חציוניים עד פתיחת עסק (דמה)', { source: 'מערכת רישוי עסקים (דמה)', baseline: '118 ימים (דמה)', target: '60 ימים', score: 3, certainty: 'B', leading: 'אחוזון 90 של זמן ההמתנה', balancing: 'פערים בין רשויות חזקות לחלשות', balancing_status: 'yellow' }),
+        economic: A('יחס תועלת לעלות מצטבר ל-5 שנים (דמה)', { source: 'מודל כלכלי – אגף הכלכלן הראשי (דמה)', baseline: 'יש למדוד', target: '2.5:1', score: 3, certainty: 'B', leading: 'עלות ציות ממוצעת לעסק', balancing: 'עלות האכיפה לרשות', balancing_status: 'green' }),
+        policy: A('שינוי בשיעור העסקים הפועלים ללא רישיון (ITS) (דמה)', { source: 'סקר עסקים – הלמ"ס (דמה)', baseline: '23% (דמה)', target: '15%', score: 2, certainty: 'B', leading: 'מספר עסקים חדשים שנרשמו', balancing: 'אירועי בטיחות בעסקים שקיבלו רישוי מזורז', balancing_status: 'green' }),
+      },
+      public_indicators: [
+        { question: 'כמה זמן לוקח לקבל רישיון עסק?', indicator: 'מספר הימים שעוברים מהבקשה ועד הרישיון (חציון)', source: 'מערכת רישוי עסקים (דמה)' },
+        { question: 'האם המדינה עומדת בזמנים שהחוק קבע?', indicator: 'אחוז הבקשות שקיבלו תשובה בזמן', source: 'מערכת רישוי עסקים (דמה)' },
+        { question: 'האם יש פחות עסקים בלי רישיון?', indicator: 'שיעור העסקים שפועלים בלי רישיון', source: 'סקר עסקים (דמה)' },
+      ] },
+    { ...row('ac2'), decision_id: 'dec12', mechanism: 'deterrence', recipient: 'הולכי רגל ונהגים בכבישים (דמה)', author_id: author, updated: '2026-12-09', gate_done: 9, gate_total: 12, gate_second: 'מצלמות אכיפה פעילות: 80% מהתכנון (דמה)',
+      anchors: {
+        service: A('אחוז דוחות מנהליים שהופקו בתוך 30 יום מהעבירה (דמה)', { source: 'מערכת האכיפה – משטרת ישראל (דמה)', baseline: '72% (דמה)', target: '95%', score: 3, certainty: 'A', leading: 'זמן מהעבירה לדוח', balancing: 'שיעור ביטולי דוחות בערעור', balancing_status: 'green' }),
+        impact: A('הרוגים ופצועים קשה ל-100 אלף תושבים (דמה)', { source: 'הלמ"ס – תאונות דרכים (דמה)', baseline: '31.2 (דמה)', target: '27', score: 2, certainty: 'B', leading: 'תאונות עם נפגעים בצמתים מאוכפים', balancing: 'זליגת תאונות לכבישים לא מאוכפים', balancing_status: 'yellow' }),
+        economic: A('עלות ליחידת תוצאה: ₪ לתאונה שנמנעה (דמה)', { source: 'מודל כלכלי (דמה)', baseline: 'אומדן, דרוש אימות', score: 2, certainty: 'C', balancing: 'הכנסות קנסות מול עלות התפעול' }),
+        policy: A('שינוי בשיעור הנהיגה במהירות מופרזת מול מגמת הבסיס (דמה)', { source: 'מדידות מהירות – הרשות הלאומית לבטיחות בדרכים (דמה)', baseline: '18% (דמה)', target: '12%', score: 1, certainty: 'B', leading: 'מהירות ממוצעת במקטעים מאוכפים', balancing: 'פערי אכיפה בין יישובים', balancing_status: 'red',
+          explain_axis: 'גיאוגרפיה', explain_method: 'DiD — הפרש בהפרשים', explain_finding: 'הירידה מרוכזת במרכז; בפריפריה אין שינוי כי רוב המצלמות טרם הוצבו (דמה).', explain_decision: 'להקדים את הצבת המצלמות בפריפריה ולמדוד שוב בעוד רבעון.' }),
+      },
+      public_indicators: [
+        { question: 'האם הכבישים בטוחים יותר?', indicator: 'מספר ההרוגים והפצועים קשה ל-100 אלף תושבים', source: 'הלמ"ס (דמה)' },
+        { question: 'האם נהגים נוהגים לאט יותר?', indicator: 'אחוז הנהגים שנוהגים מעל המהירות המותרת', source: 'מדידות מהירות (דמה)' },
+        { question: 'האם הציבור מרגיש שהאכיפה הוגנת?', indicator: 'שיעור הסבורים שהאכיפה הוגנת', source: 'סקר ציבור חוזר (דמה)' },
+      ] },
+    { ...row('ac3'), decision_id: 'dec3', mechanism: 'procedure', recipient: 'האזרח הפונה לשירות דיגיטלי (דמה)', author_id: author, updated: '2026-12-02', gate_done: 6, gate_total: 10, gate_second: 'שירותים שהוסבו לדיגיטל: 14 מתוך 40 (דמה)',
+      anchors: {
+        service: A('אחוז הבקשות המקוונות שטופלו בתוך המועד שנקבע (דמה)', { source: 'מערך הדיגיטל הלאומי (דמה)', baseline: '55% (דמה)', target: '90%', score: 2, certainty: 'B', balancing: 'שיעור פניות חוזרות באותו עניין', balancing_status: 'green' }),
+        impact: A('זמן שהאזרח משקיע עד קבלת השירות (דמה)', { source: 'מערך הדיגיטל הלאומי (דמה)', baseline: '3.4 שעות (דמה)', target: '1 שעה', score: 3, certainty: 'C', balancing: 'פער בשימוש בין אוכלוסיות (הדרה דיגיטלית)', balancing_status: 'yellow' }),
+        economic: A('חיסכון בעלות טיפול לבקשה (דמה)', { source: 'יש למדוד', baseline: 'יש למדוד', certainty: 'D' }),
+        policy: A('שיעור השירותים הממשלתיים הזמינים מקצה לקצה ברשת (דמה)', { source: 'מערך הדיגיטל הלאומי (דמה)', baseline: '22% (דמה)', target: '70%', score: 3, certainty: 'B', balancing: 'תקלות ואבטחת מידע בשירותים שהוסבו', balancing_status: 'green' }),
+      },
+      public_indicators: [
+        { question: 'האם אפשר לקבל את השירות בלי להגיע למשרד?', indicator: 'אחוז השירותים שאפשר לקבל ברשת מההתחלה עד הסוף', source: 'מערך הדיגיטל הלאומי (דמה)' },
+      ] },
+    { ...row('ac4'), decision_id: 'dec1', mechanism: 'regulation', author_id: author, updated: '2026-11-28', gate_done: 0, gate_total: 0,
+      anchors: {
+        service: A('אחוז רישיונות ייבוא שהונפקו בתוך 14 יום (דמה)', { source: 'רשות המסים – שער עולמי (דמה)', baseline: 'יש למדוד' }),
+        impact: A(''),
+        economic: A('מחיר סל מוצרי חלב מול מדד המחירים (דמה)', { source: 'הלמ"ס (דמה)', baseline: 'יש למדוד' }),
+        policy: A(''),
+      },
+      public_indicators: [] },
+  ];
 }

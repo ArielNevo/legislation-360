@@ -15,7 +15,7 @@ export interface StatusDef { label: string; tone: Tone; icon: IconName }
 
 export type StatusDomain =
   | 'policy' | 'coordination' | 'drafting' | 'gate' | 'task' | 'cr_status' | 'cr_role'
-  | 'conclusion' | 'diagnosis' | 'severity' | 'legal' | 'confirm' | 'quality';
+  | 'conclusion' | 'diagnosis' | 'severity' | 'legal' | 'confirm' | 'quality' | 'dstage' | 'complexity' | 'sla';
 
 export const STATUS: Record<StatusDomain, Record<string, StatusDef>> = {
   policy: {
@@ -89,6 +89,24 @@ export const STATUS: Record<StatusDomain, Record<string, StatusDef>> = {
   confirm: {
     today: { label: 'אושרר היום', tone: 'done', icon: 'check' },
     stale: { label: 'לא אושרר היום', tone: 'idle', icon: 'clock' },
+  },
+  dstage: {
+    received: { label: 'התקבל מהאוצר', tone: 'idle', icon: 'flag' },
+    distributed: { label: 'הופץ לרפרנט בייעוץ וחקיקה', tone: 'progress', icon: 'dots' },
+    awaiting_treasury: { label: 'ממתינים לתשובות מהאוצר', tone: 'info', icon: 'clock' },
+    done: { label: 'סיום טיפול', tone: 'done', icon: 'check' },
+  },
+  complexity: {
+    policy: { label: 'מדיניות', tone: 'idle', icon: 'circle' },
+    medium: { label: 'בינונית', tone: 'progress', icon: 'dots' },
+    high: { label: 'גבוהה', tone: 'late', icon: 'alert' },
+  },
+  sla: {
+    on_time: { label: 'נענה בזמן', tone: 'done', icon: 'check' },
+    late: { label: 'נענה באיחור', tone: 'late', icon: 'clock' },
+    open: { label: 'בטיפול, בזמן', tone: 'progress', icon: 'dots' },
+    due_soon: { label: 'המועד מתקרב', tone: 'late', icon: 'alert' },
+    overdue: { label: 'עבר המועד', tone: 'critical', icon: 'block' },
   },
   quality: {
     high: { label: 'גבוהה', tone: 'done', icon: 'check' },

@@ -23,7 +23,7 @@ export interface Row {
 
 export type Role =
   | 'arrangements_lead' | 'drafting_lead' | 'referent' | 'drafter'
-  | 'measurement_lead' | 'management' | 'admin' | 'ministry_viewer';
+  | 'measurement_lead' | 'management' | 'admin' | 'ministry_viewer' | 'treasury';
 
 export interface Cycle extends Row {
   name: string;
@@ -38,14 +38,33 @@ export interface Person extends Row { name: string; role: Role; unit: string; ac
 
 export interface OrgUnit extends Row { name: string; kind: 'unit' | 'department' | 'legal_domain' }
 
+/** Where a booklet decision stands in the Legal Counsel & Legislation (ייעוץ וחקיקה) process. */
+export type DecisionStage = 'received' | 'distributed' | 'awaiting_treasury' | 'done';
+export type DecisionComplexity = 'policy' | 'medium' | 'high';
+/** One move in the decision's process. The log is append-only: time in each stage is computed from it. */
+export interface StageEntry { stage: DecisionStage; date: string; by?: string }
+
 export interface Decision extends Row {
   cycle_id: string;
   number: string; // topic number from the booklet: a field, not a key
   title: string;
+  /** Booklet (חוברת) the decision appears in, and its page there. */
+  booklet?: string;
   page: number;
+  /** Track: efficiency = התייעלות פיסקלית · program = תוכנית כלכלית. */
   kind: 'program' | 'efficiency';
   group: 'structural' | 'fiscal';
   budget_linked: boolean;
+  complexity?: DecisionComplexity;
+  stage?: DecisionStage;
+  stage_log?: StageEntry[];
+  /** SLA: the date the Treasury distributed the memo (תאריך הפצת התזכיר). Distribution to referents is in stage_log. */
+  memo_date?: string;
+  referent_id?: string;
+  /** Effectiveness of the legal work: pages as distributed to ייעוץ וחקיקה vs pages submitted to the government. */
+  pages_received?: number;
+  pages_submitted?: number;
+  treasury_note?: string;
 }
 
 export type PolicyStatus = 'draft' | 'approved' | 'changed' | 'dropped';
@@ -225,6 +244,41 @@ export interface MeasurementCard extends Row {
   author_id: string;
 }
 
+/** Four anchors with guards (CDO, Nov 2026): the managerial effectiveness card of a booklet decision. */
+export type AnchorKey = 'service' | 'impact' | 'economic' | 'policy';
+export type Mechanism = 'procedure' | 'deterrence' | 'allocation' | 'regulation';
+export type Certainty = 'A' | 'B' | 'C' | 'D';
+export type GaugeStatus = 'green' | 'yellow' | 'red' | 'unknown';
+export interface AnchorEntry {
+  indicator: string; // the anchor indicator (one per anchor)
+  source?: string; // single source of truth
+  baseline?: string; // value + date, or "יש למדוד"
+  target?: string;
+  score?: 0 | 1 | 2 | 3 | 4 | null; // null / missing = טרם נמדד (not zero)
+  certainty?: Certainty;
+  leading?: string; // tree: leading indicator under the anchor
+  balancing?: string; // tree: balancing gauge under the anchor
+  balancing_status?: GaugeStatus;
+  explain_axis?: string; // explanation card (required for a score of 0 or 1)
+  explain_method?: string;
+  explain_finding?: string;
+  explain_decision?: string;
+}
+export interface PublicIndicator { question: string; indicator: string; source: string }
+export interface AnchorCard extends Row {
+  decision_id: string;
+  mechanism: Mechanism;
+  recipient?: string;
+  anchors: Record<AnchorKey, AnchorEntry>;
+  /** Implementation gate: statutory milestones done / set (indicator י-1) and a second gate indicator (י-2). */
+  gate_done: number;
+  gate_total: number;
+  gate_second?: string;
+  public_indicators: PublicIndicator[];
+  author_id: string;
+  updated?: string;
+}
+
 export interface AISuggestion extends Row {
   kind: 'task_from_note' | 'column_mapping' | 'indicator_proposal' | 'morning_brief';
   item_id?: string;
@@ -280,6 +334,7 @@ export interface Tables {
   observations: Observation[];
   ex_post_reviews: ExPostReview[];
   measurement_cards: MeasurementCard[];
+  anchor_cards: AnchorCard[];
   ai_suggestions: AISuggestion[];
   import_batches: ImportBatch[];
   confirmations: Confirmation[];
@@ -289,6 +344,6 @@ export type TableName = keyof Tables;
 export const TABLE_NAMES: TableName[] = [
   'cycles', 'people', 'org_units', 'decisions', 'legislative_items', 'assignments', 'procedure_stages', 'milestones',
   'coordination_requests', 'decisions_needed', 'tasks', 'documents', 'knesset_links', 'measurement_gates', 'indicators',
-  'indicator_targets', 'observations', 'ex_post_reviews', 'measurement_cards', 'ai_suggestions', 'import_batches',
+  'indicator_targets', 'observations', 'ex_post_reviews', 'measurement_cards', 'anchor_cards', 'ai_suggestions', 'import_batches',
   'confirmations', 'lists',
 ];

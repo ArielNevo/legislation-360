@@ -4,7 +4,7 @@ import { Card, PageHead } from '../kit';
 
 export default function Glossary() {
   const [q, setQ] = useState('');
-  const groups = ['הליך', 'תפקידים', 'מדידה', 'מערכת'] as const;
+  const groups = ['הליך', 'החלטות', 'תפקידים', 'מדידה', 'מערכת'] as const;
   useEffect(() => {
     const id = location.hash.split('#')[2];
     if (id) requestAnimationFrame(() => document.getElementById(`g-${id}`)?.scrollIntoView({ block: 'center' }));

@@ -9,19 +9,23 @@ export const ROLE_LABELS: Record<Role, string> = {
   management: 'הנהלה',
   admin: 'מנהל מערכת',
   ministry_viewer: 'צופה משרדי',
+  treasury: 'נציג/ת משרד האוצר',
 };
 
 /** The ministry viewer role exists in the model but is closed until a policy decision. */
 export const MINISTRY_VIEWER_ENABLED = false;
 
 const DRAFTING_FIELDS = new Set(['drafting_status', 'pages_total', 'pages_done', 'drafter_id']);
-const MEASUREMENT_TABLES = new Set<TableName>(['measurement_gates', 'indicators', 'indicator_targets', 'observations', 'ex_post_reviews', 'measurement_cards']);
+const MEASUREMENT_TABLES = new Set<TableName>(['measurement_gates', 'indicators', 'indicator_targets', 'observations', 'ex_post_reviews', 'measurement_cards', 'anchor_cards']);
 const ITEM_CHILD_TABLES = new Set<TableName>(['tasks', 'coordination_requests', 'milestones', 'decisions_needed', 'documents', 'ai_suggestions']);
 const ADMIN_TABLES = new Set<TableName>(['people', 'org_units', 'procedure_stages', 'cycles', 'lists', 'assignments', 'import_batches']);
 /** Gate fields a referent may fill (gate 1 form). */
 const GATE_FORM_FIELDS = new Set(['goal', 'proposed_indicator', 'tool_or_goal', 'data_source', 'measurement_owner_id', 'state', 'item_id', 'gate']);
 /** What the owner of a task on someone else's item may change. */
 const TASK_OWNER_FIELDS = new Set(['status']);
+/** Booklet decisions: what the Treasury fills while the decision is still "received", and what the assigned referent updates. */
+const TREASURY_DECISION_FIELDS = new Set(['cycle_id', 'number', 'title', 'booklet', 'page', 'kind', 'group', 'budget_linked', 'memo_date', 'pages_received']);
+const REFERENT_DECISION_FIELDS = new Set(['stage', 'stage_log', 'pages_received', 'pages_submitted']);
 
 /**
  * Creating a row: rules that are about the row as a whole. Field-level rules (canWrite) are checked
@@ -36,6 +40,9 @@ export function canCreate(actor: Person, table: string, row: Record<string, unkn
   if (!Object.keys(row).some((k) => !['id', 'version', 'created_at', 'updated_at', 'origin', 'deleted_at'].includes(k) && row[k] !== undefined)) return false;
   if (table === 'measurement_cards' && actor.role !== 'admin' && row.author_id !== actor.id) return false;
   if (table === 'legislative_items') return actor.role === 'arrangements_lead' || actor.role === 'admin';
+  if (table === 'decisions') return actor.role === 'arrangements_lead' || actor.role === 'admin' || actor.role === 'treasury';
+  if (table === 'anchor_cards') return actor.role === 'measurement_lead' || actor.role === 'admin';
+  if (actor.role === 'treasury') return false;
   if (table === 'confirmations') return row.person_id === actor.id || actor.role === 'admin';
   void ctx;
   return true;
@@ -102,7 +109,16 @@ export function canWrite(
       // cross-cutting editing in the cycle — but approving or returning a measurement gate belongs to the measurement lead
       if (t === 'measurement_gates' && (field === 'approver_id' || (field === 'state' && (newValue === 'approved' || newValue === 'returned')))) return false;
       if (ADMIN_TABLES.has(t) && t !== 'assignments' && t !== 'import_batches') return false;
+      // The effectiveness card of a decision belongs to the CDO unit.
+      if (t === 'anchor_cards') return false;
       return true;
+    case 'treasury': {
+      // Least privilege: booklet decisions only. Stage moves are checked again by canMove in validation
+      // (the Treasury may only answer: "awaiting Treasury" → back to the referent).
+      if (t !== 'decisions') return false;
+      if (field === 'treasury_note' || field === 'stage' || field === 'stage_log') return true;
+      return TREASURY_DECISION_FIELDS.has(field) && (row.stage === undefined || row.stage === 'received');
+    }
     case 'measurement_lead':
       return MEASUREMENT_TABLES.has(t) || t === 'ai_suggestions';
     case 'drafting_lead':
@@ -111,6 +127,7 @@ export function canWrite(
       if (t === 'confirmations') return item?.drafter_id === actor.id;
       return t === 'legislative_items' && (DRAFTING_FIELDS.has(field) || field === 'last_confirmed') && row.drafter_id === actor.id;
     case 'referent': {
+      if (t === 'decisions') return row.referent_id === actor.id && REFERENT_DECISION_FIELDS.has(field);
       if (t === 'legislative_items')
         return row.lead_referent_id === actor.id && !DRAFTING_FIELDS.has(field) && field !== 'lead_referent_id' && field !== 'cycle_id';
       if (t === 'confirmations') return isMine(actor, item);
