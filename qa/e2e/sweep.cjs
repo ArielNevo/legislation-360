@@ -9,7 +9,7 @@ const BASE = process.env.BASE ?? 'http://localhost:4180/';
 const OUT = path.join(__dirname, '..', 'evidence');
 const SHOTS = process.argv.includes('--shots');
 const VIEWPORTS = [[1440, 900], [1024, 768], [768, 1024], [390, 844]];
-const ROUTES = ['dashboard', 'mine', 'items', 'item/it01', 'item/law3', 'coordination', 'drafting', 'timeline', 'effectiveness', 'wizard', 'wizard?card=mc1', 'in-force', 'guide', 'glossary', 'metrics', 'intake', 'ai', 'admin', 'decisions', 'decision/dec6', 'decision/dec12', 'decisions-analysis', 'cards', 'archive', 'archive?tab=topics', 'archive?tab=search&q=דיור', 'archive?tab=history'];
+const ROUTES = ['dashboard', 'mine', 'items', 'item/it01', 'item/law3', 'coordination', 'drafting', 'timeline', 'effectiveness', 'wizard', 'wizard?card=mc1', 'in-force', 'guide', 'glossary', 'metrics', 'intake', 'ai', 'admin', 'decisions', 'decision/dec6', 'decision/dec12', 'decisions-analysis', 'cards', 'archive', 'archive?tab=topics', 'archive?tab=search&q=דיור', 'archive?tab=search&q=ארנונה', 'archive?tab=cycles', 'archive?tab=amended', 'archive?tab=docs', 'archive?tab=history', 'archive?tab=sources'];
 
 (async () => {
   const b = await chromium.launch();

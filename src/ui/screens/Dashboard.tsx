@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { computeAll, metric } from '../../config/metrics';
 import { KEY_DATES, THRESHOLDS } from '../../config/settings';
 import { canSeeWorkload, ROLE_LABELS } from '../../core/permissions';
@@ -6,7 +6,7 @@ import { activeUnits, approverBlockedIds, daysBetween, isApproverBlock, EXCEPTIO
 import { loadSnapshots, yesterdayOf } from '../../core/snapshots';
 import { readJSON, writeJSON } from '../../core/storage';
 import { HBars, LineChart } from '../charts';
-import { Card, Empty, fmtDate, Icon, ItemLink, Num, PageHead, SeverityTag, Term } from '../kit';
+import { Card, Empty, fmtDate, Icon, ItemLink, Num, SeverityTag, Term } from '../kit';
 import { useStore, useTables } from '../store';
 import { morningBrief } from '../brief';
 import { TutorialVideo } from './Guide';
@@ -71,48 +71,94 @@ export function Dashboard() {
     const href = (e.target as HTMLElement).closest('a')?.getAttribute('href');
     if (href?.startsWith('#/')) log('dashboard', 'drilldown', href.slice(2).split('/')[0]);
   };
+  const cycle = t.cycles.find((c) => !c.closed);
+  const milestones = (cycle?.target_dates.length ? cycle.target_dates : Object.values(KEY_DATES)).map((d) => ({ ...d, days: daysBetween(today, d.date) })).filter((d) => d.days >= 0);
+  const span = Math.max(1, ...milestones.map((d) => d.days));
+  const spark = (key: string) => snaps.slice(-30).map((s) => s.values[key]).filter((v) => typeof v === 'number');
+  const decisionsOpen = t.decisions.filter((d) => !d.deleted_at).length;
+  const cardsCount = t.measurement_cards.filter((c) => !c.deleted_at).length;
+  const [q, setQ] = useState('');
+  useEffect(() => { document.title = `${cycle?.name ?? 'לוח בקרה'} · Legislation 360`; }, [cycle?.name]);
+
   return (
     <div onClickCapture={onDrill} style={{ display: 'contents' }}>
-      {!hideHero && (
-        <section className="hero rise" aria-labelledby="hero-h">
-          <div>
-            <div className="eyebrow">ברוכים הבאים</div>
-            <h1 id="hero-h">כל חוק ההסדרים, במקום אחד — ומה הוא השיג בפועל</h1>
-            <p className="lede">Legislation 360 עוקבת אחרי כל פרק מההחלטה ועד הכנסת, מסמנת מה תקוע ואצל מי, ומוודאת שלכל חוק יש כרטיס מדידה לפני שהוא יוצא לדרך.
-              צפו בסרטון של שתי דקות וחצי, או התחילו מהמספרים למטה.</p>
-            <div className="row">
-              <a className="btn" href="#/guide"><Icon name="book" />למדריך המלא</a>
-              <button className="ghost" onClick={() => { setHideHero(true); writeJSON(HERO_KEY, true); }}>הסתרת הפתיח</button>
-            </div>
+      {/* The cockpit: where the cycle stands, the next milestones, and a way into the archive */}
+      <section className="cockpit rise" aria-labelledby="page-title">
+        <div className="cockpit-main">
+          <div className="eyebrow">לוח בקרה · {ROLE_LABELS[me.role]} · <span className="num">{fmtDate(today)}</span></div>
+          <h1 id="page-title" tabIndex={-1}>{cycle?.name ?? 'חוק ההסדרים'}</h1>
+          <p className="lede">ההחלטה היום: מה חוסם, מי צריך לפעול, ואיפה אנחנו מול המועד. כל מספר נלחץ ומוביל לפריטים שמאחוריו.</p>
+          <ol className="track" aria-label="אבני דרך">
+            <li className="now" style={{ insetInlineStart: 0 }}><span className="dot" aria-hidden /><b>היום</b></li>
+            {milestones.map((d) => (
+              <li key={d.label} style={{ insetInlineStart: `${(d.days / span) * 100}%` }}>
+                <span className="dot" aria-hidden /><b>{d.label}</b><span>בעוד <span className="num">{d.days}</span> ימים · <span className="num">{fmtDate(d.date)}</span></span>
+              </li>
+            ))}
+          </ol>
+        </div>
+        <form className="cockpit-side" role="search" onSubmit={(e) => { e.preventDefault(); location.hash = `#/archive?tab=search${q.trim() ? `&q=${encodeURIComponent(q.trim())}` : ''}`; }}>
+          <label htmlFor="dash-archive-q">חיפוש בארכיון חוקי ההסדרים</label>
+          <p className="small">חוקים, פרקים, החלטות ופסיקה מאז 1985. למשל: נמלים, ארנונה, "רשות מקרקעי ישראל".</p>
+          <div className="searchbox">
+            <input id="dash-archive-q" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="מה מחפשים?" />
+            <button type="submit"><Icon name="search" />חיפוש</button>
           </div>
-          <TutorialVideo onPlay={() => log('dashboard', 'video_play')} />
-        </section>
-      )}
-      <PageHead eyebrow={`לוח בקרה · ${ROLE_LABELS[me.role]}`} title="חוק ההסדרים 2027–2028"
-        lede={<>ההחלטה היום: מה חוסם, מי צריך לפעול, ואיפה אנחנו מול המועד. כל מספר נלחץ ומוביל לפריטים שמאחוריו.</>}>
-        {hideHero && <button className="ghost sm" onClick={() => { setHideHero(false); writeJSON(HERO_KEY, false); }}><Icon name="play" />סרטון הדרכה</button>}
-      </PageHead>
+          {hideHero && <button type="button" className="ghost sm on-dark" onClick={() => { setHideHero(false); writeJSON(HERO_KEY, false); }}><Icon name="play" />סרטון הדרכה</button>}
+        </form>
+      </section>
 
-      {/* Layer 1 — three numbers */}
-      <div className="grid c3 rise" style={{ marginBottom: 18 }}>
-        <a className="card kpi" href="#/timeline">
+      {/* Layer 1 — four numbers */}
+      <div className="grid c4 kpis rise" style={{ marginBottom: 18 }}>
+        <a className="card kpi accent-info" href="#/timeline">
           <span className="label"><Icon name="calendar" />{metric('days_to_tabling').name}</span>
           <span className="value">{m.days_to_tabling.value}<small>ימים</small></span>
           <span className="ctx">יעד: {KEY_DATES.tabling.label} · <span className="num">{fmtDate(KEY_DATES.tabling.date)}</span>{bench && <> · במחזור הקודם בנקודה זו: {bench.days_before_tabling} ימים (דמה)</>}</span>
         </a>
-        <a className="card kpi" href="#/items?sev=critical">
+        <a className="card kpi accent-critical" href="#/items?sev=critical">
           <span className="label"><span className="sev-dot critical" aria-hidden />פריטים בחסימה <Term k="severity">קריטית</Term></span>
           <span className="value">{m.critical_items.value}<small>/ {units.length}</small></span>
           {delta('critical_items', 'down')}
+          <Spark values={spark('critical_items')} />
           <span className="ctx">{bench && <>במחזור הקודם: {bench.critical} מתוך {bench.active} (דמה)</>}</span>
         </a>
-        <a className="card kpi" href="#/mine">
+        <a className="card kpi accent-done" href="#/mine">
           <span className="label"><Icon name="check" /><Term k="confirm">שיעור אשרור</Term> היום</span>
           <span className="value">{m.confirm_rate.value}<small>%</small></span>
           {delta('confirm_rate', 'up')}
+          <Spark values={spark('confirm_rate')} />
           <span className="ctx">{m.confirm_rate.ids.length} מתוך {units.length} יחידות עבודה{bench && <> · במחזור הקודם: {bench.confirm_rate}% (דמה)</>}</span>
         </a>
+        <a className="card kpi accent-late" href="#/drafting">
+          <span className="label"><Icon name="pen" />{metric('pages_remaining').name}</span>
+          <span className="value">{m.pages_remaining.value}<small>עמודים</small></span>
+          {delta('pages_remaining', 'down')}
+          <Spark values={spark('pages_remaining')} />
+          <span className="ctx">{bench && <>במחזור הקודם: {bench.pages_remaining} (דמה)</>} · מגמה: היסטוריית דמה</span>
+        </a>
       </div>
+
+      {/* Quick start: where to go, and the tutorial for first-timers */}
+      <div className={`grid ${hideHero ? '' : 'c2'} rise`} style={{ marginBottom: 6 }}>
+        <section className="card" aria-labelledby="quick-h">
+          <div className="card-h"><h2 id="quick-h">לאן ממשיכים</h2></div>
+          <div className={`tiles ${hideHero ? 'wide' : ''}`}>
+            <a className="tile" href="#/mine"><Icon name="inbox" /><b>העבודה שלי</b><span>מה מחכה לי לטיפול</span></a>
+            <a className="tile" href="#/decisions"><Icon name="flag" /><b>החלטות ושלבים</b><span><span className="num">{decisionsOpen}</span> החלטות בחוברת</span></a>
+            <a className="tile" href="#/cards"><Icon name="ruler" /><b>כרטיסי מדידה</b><span><span className="num">{cardsCount}</span> כרטיסים</span></a>
+            <a className="tile" href="#/archive"><Icon name="book" /><b>ארכיון חוקי ההסדרים</b><span>מה עשינו בעבר, מאז 1985</span></a>
+          </div>
+        </section>
+        {!hideHero && (
+          <section className="card welcome" aria-labelledby="hero-h">
+            <div className="card-h"><h2 id="hero-h">חדשים כאן? שתי דקות וחצי</h2>
+              <button className="ghost sm" onClick={() => { setHideHero(true); writeJSON(HERO_KEY, true); }}>הסתרת הסרטון</button></div>
+            <TutorialVideo onPlay={() => log('dashboard', 'video_play')} />
+            <p className="small muted" style={{ margin: '10px 0 0' }}>Legislation 360 עוקבת אחרי כל פרק מההחלטה ועד הכנסת, מסמנת מה תקוע ואצל מי, ומוודאת שלכל חוק יש כרטיס מדידה. <a href="#/guide">למדריך המלא</a></p>
+          </section>
+        )}
+      </div>
+
       {criticalShare > THRESHOLDS.criticalShareAlarm && (
         <p className="card flat small" role="note"><Icon name="info" size={16} /> {Math.round(criticalShare * 100)}% מהפריטים מסומנים כקריטיים — מעל סף ההתראה ({THRESHOLDS.criticalShareAlarm * 100}%).
           ייתכן שהספים דורשים כיול; הם מוגדרים בקובץ ההגדרות ואינם משתנים בלי אישור.</p>
@@ -176,4 +222,12 @@ export function Dashboard() {
       </div>
     </div>
   );
+}
+
+/** A small trend line under a KPI. Decorative: the number and the delta above it carry the meaning. */
+function Spark({ values }: { values: number[] }) {
+  if (values.length < 2) return null;
+  const w = 160, h = 28, min = Math.min(...values), max = Math.max(...values), r = max - min || 1;
+  const pts = values.map((v, i) => `${((values.length - 1 - i) / (values.length - 1)) * w},${h - 2 - ((v - min) / r) * (h - 4)}`).join(' ');
+  return <svg className="spark" viewBox={`0 0 ${w} ${h}`} width="100%" height={h} aria-hidden="true" preserveAspectRatio="none"><polyline points={pts} fill="none" stroke="currentColor" strokeWidth="1.6" vectorEffect="non-scaling-stroke" /></svg>;
 }

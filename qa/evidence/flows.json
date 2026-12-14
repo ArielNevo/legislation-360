@@ -1,5 +1,5 @@
 {
- "at": "2026-12-13T21:18:57.799Z",
+ "at": "2026-12-14T00:32:51.293Z",
  "results": [
   {
    "name": "landing for \"מתכלל חוק ההסדרים\" → #/dashboard",
@@ -148,6 +148,36 @@
   },
   {
    "name": "no page errors in the decisions flow",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "home search box opens the archive with results",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "archive results link to the Knesset legislation database",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "quoted phrase search returns results",
+   "ok": true,
+   "detail": "10"
+  },
+  {
+   "name": "a typo offers \"did you mean\"",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "cycles tab lists 2017–2018 and shows 2027 as pending, with no law",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "no page errors in the archive flow",
    "ok": true,
    "detail": ""
   }

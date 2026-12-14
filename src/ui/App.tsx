@@ -44,7 +44,7 @@ const GROUPS: { label: string; routes: R[] }[] = [
     { key: 'decisions-analysis', label: 'ניתוח תהליך ההחלטות', icon: 'chart', C: DecisionAnalysis },
   ] },
   { label: 'מאגר ידע', routes: [
-    { key: 'archive', label: 'חוקי ההסדרים לאורך השנים', icon: 'book', C: Archive },
+    { key: 'archive', label: 'ארכיון חוקי ההסדרים', icon: 'book', C: Archive },
   ] },
   { label: 'פריטים', routes: [
     { key: 'items', label: 'כל הפריטים', icon: 'list', C: Items },

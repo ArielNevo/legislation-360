@@ -173,6 +173,26 @@ const asRole = async (p, personId) => { await p.evaluate((id) => localStorage.se
     await ctx.close();
   }
 
+  // 8. Archive of past Arrangements Laws: search from the home cockpit, Hebrew forms, operators, a Knesset source link
+  {
+    const { ctx, p } = await fresh(b);
+    const errors = []; p.on('pageerror', (e) => errors.push(String(e)));
+    await p.goto(BASE + '#/dashboard'); await p.waitForSelector('.app');
+    await p.fill('#dash-archive-q', 'נמלים'); await p.press('#dash-archive-q', 'Enter');
+    await p.waitForSelector('.results .result', { timeout: 10000 });
+    check('home search box opens the archive with results', (await p.evaluate(() => location.hash)).includes('tab=search') && (await p.$$eval('.results .result', (r) => r.length)) > 0);
+    check('archive results link to the Knesset legislation database', (await p.$$eval('.results a[href*="knesset.gov.il"]', (a) => a.length)) > 0);
+    await p.fill('input[type=search]', '"רשות מקרקעי ישראל"'); await p.waitForTimeout(400);
+    const phrase = await p.$$eval('.results .result', (r) => r.length);
+    check('quoted phrase search returns results', phrase > 0, `${phrase}`);
+    await p.fill('input[type=search]', 'ארנונע'); await p.waitForTimeout(400);
+    check('a typo offers "did you mean"', /ארנונה/.test(await p.textContent('main')));
+    await p.click('[role=tab]:has-text("חוקים לפי שנים")'); await p.waitForTimeout(300);
+    check('cycles tab lists 2017–2018 and shows 2027 as pending, with no law', (await p.textContent('main')).includes('2017') && (await p.textContent('main')).includes('אין חוק שהתקבל'));
+    check('no page errors in the archive flow', errors.length === 0, errors.join(' | '));
+    await ctx.close();
+  }
+
   await b.close();
   fs.writeFileSync(path.join(__dirname, '..', 'evidence', 'flows.json'), JSON.stringify({ at: new Date().toISOString(), results }, null, 1));
   const failed = results.filter((r) => !r.ok).length;

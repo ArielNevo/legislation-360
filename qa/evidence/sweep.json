@@ -1,12 +1,12 @@
 {
- "at": "2026-12-13T21:20:19.825Z",
+ "at": "2026-12-14T00:34:43.528Z",
  "base": "http://localhost:4180/",
  "foreignKeys": [],
  "results": [
   {
    "viewport": "1440",
    "route": "dashboard",
-   "h1": "כל חוק ההסדרים, במקום אחד — ומה הוא השיג בפועל",
+   "h1": "חוק ההסדרים 2027–2028",
    "overflowPx": 0,
    "otherKeyIntact": true,
    "errors": [],
@@ -213,7 +213,7 @@
   {
    "viewport": "1440",
    "route": "archive",
-   "h1": "חוקי ההסדרים לאורך השנים",
+   "h1": "ארכיון חוקי ההסדרים",
    "overflowPx": 0,
    "otherKeyIntact": true,
    "errors": [],
@@ -222,7 +222,7 @@
   {
    "viewport": "1440",
    "route": "archive?tab=topics",
-   "h1": "חוקי ההסדרים לאורך השנים",
+   "h1": "ארכיון חוקי ההסדרים",
    "overflowPx": 0,
    "otherKeyIntact": true,
    "errors": [],
@@ -231,7 +231,43 @@
   {
    "viewport": "1440",
    "route": "archive?tab=search&q=דיור",
-   "h1": "חוקי ההסדרים לאורך השנים",
+   "h1": "ארכיון חוקי ההסדרים",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "1440",
+   "route": "archive?tab=search&q=ארנונה",
+   "h1": "ארכיון חוקי ההסדרים",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "1440",
+   "route": "archive?tab=cycles",
+   "h1": "ארכיון חוקי ההסדרים",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "1440",
+   "route": "archive?tab=amended",
+   "h1": "ארכיון חוקי ההסדרים",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "1440",
+   "route": "archive?tab=docs",
+   "h1": "ארכיון חוקי ההסדרים",
    "overflowPx": 0,
    "otherKeyIntact": true,
    "errors": [],
@@ -240,7 +276,16 @@
   {
    "viewport": "1440",
    "route": "archive?tab=history",
-   "h1": "חוקי ההסדרים לאורך השנים",
+   "h1": "ארכיון חוקי ההסדרים",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "1440",
+   "route": "archive?tab=sources",
+   "h1": "ארכיון חוקי ההסדרים",
    "overflowPx": 0,
    "otherKeyIntact": true,
    "errors": [],
@@ -249,7 +294,7 @@
   {
    "viewport": "1024",
    "route": "dashboard",
-   "h1": "כל חוק ההסדרים, במקום אחד — ומה הוא השיג בפועל",
+   "h1": "חוק ההסדרים 2027–2028",
    "overflowPx": 0,
    "otherKeyIntact": true,
    "errors": [],
@@ -456,7 +501,7 @@
   {
    "viewport": "1024",
    "route": "archive",
-   "h1": "חוקי ההסדרים לאורך השנים",
+   "h1": "ארכיון חוקי ההסדרים",
    "overflowPx": 0,
    "otherKeyIntact": true,
    "errors": [],
@@ -465,7 +510,7 @@
   {
    "viewport": "1024",
    "route": "archive?tab=topics",
-   "h1": "חוקי ההסדרים לאורך השנים",
+   "h1": "ארכיון חוקי ההסדרים",
    "overflowPx": 0,
    "otherKeyIntact": true,
    "errors": [],
@@ -474,7 +519,43 @@
   {
    "viewport": "1024",
    "route": "archive?tab=search&q=דיור",
-   "h1": "חוקי ההסדרים לאורך השנים",
+   "h1": "ארכיון חוקי ההסדרים",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "1024",
+   "route": "archive?tab=search&q=ארנונה",
+   "h1": "ארכיון חוקי ההסדרים",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "1024",
+   "route": "archive?tab=cycles",
+   "h1": "ארכיון חוקי ההסדרים",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "1024",
+   "route": "archive?tab=amended",
+   "h1": "ארכיון חוקי ההסדרים",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "1024",
+   "route": "archive?tab=docs",
+   "h1": "ארכיון חוקי ההסדרים",
    "overflowPx": 0,
    "otherKeyIntact": true,
    "errors": [],
@@ -483,7 +564,16 @@
   {
    "viewport": "1024",
    "route": "archive?tab=history",
-   "h1": "חוקי ההסדרים לאורך השנים",
+   "h1": "ארכיון חוקי ההסדרים",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "1024",
+   "route": "archive?tab=sources",
+   "h1": "ארכיון חוקי ההסדרים",
    "overflowPx": 0,
    "otherKeyIntact": true,
    "errors": [],
@@ -492,7 +582,7 @@
   {
    "viewport": "768",
    "route": "dashboard",
-   "h1": "כל חוק ההסדרים, במקום אחד — ומה הוא השיג בפועל",
+   "h1": "חוק ההסדרים 2027–2028",
    "overflowPx": 0,
    "otherKeyIntact": true,
    "errors": [],
@@ -699,7 +789,7 @@
   {
    "viewport": "768",
    "route": "archive",
-   "h1": "חוקי ההסדרים לאורך השנים",
+   "h1": "ארכיון חוקי ההסדרים",
    "overflowPx": 0,
    "otherKeyIntact": true,
    "errors": [],
@@ -708,7 +798,7 @@
   {
    "viewport": "768",
    "route": "archive?tab=topics",
-   "h1": "חוקי ההסדרים לאורך השנים",
+   "h1": "ארכיון חוקי ההסדרים",
    "overflowPx": 0,
    "otherKeyIntact": true,
    "errors": [],
@@ -717,7 +807,43 @@
   {
    "viewport": "768",
    "route": "archive?tab=search&q=דיור",
-   "h1": "חוקי ההסדרים לאורך השנים",
+   "h1": "ארכיון חוקי ההסדרים",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "768",
+   "route": "archive?tab=search&q=ארנונה",
+   "h1": "ארכיון חוקי ההסדרים",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "768",
+   "route": "archive?tab=cycles",
+   "h1": "ארכיון חוקי ההסדרים",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "768",
+   "route": "archive?tab=amended",
+   "h1": "ארכיון חוקי ההסדרים",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "768",
+   "route": "archive?tab=docs",
+   "h1": "ארכיון חוקי ההסדרים",
    "overflowPx": 0,
    "otherKeyIntact": true,
    "errors": [],
@@ -726,7 +852,16 @@
   {
    "viewport": "768",
    "route": "archive?tab=history",
-   "h1": "חוקי ההסדרים לאורך השנים",
+   "h1": "ארכיון חוקי ההסדרים",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "768",
+   "route": "archive?tab=sources",
+   "h1": "ארכיון חוקי ההסדרים",
    "overflowPx": 0,
    "otherKeyIntact": true,
    "errors": [],
@@ -735,7 +870,7 @@
   {
    "viewport": "390",
    "route": "dashboard",
-   "h1": "כל חוק ההסדרים, במקום אחד — ומה הוא השיג בפועל",
+   "h1": "חוק ההסדרים 2027–2028",
    "overflowPx": 0,
    "otherKeyIntact": true,
    "errors": [],
@@ -942,7 +1077,7 @@
   {
    "viewport": "390",
    "route": "archive",
-   "h1": "חוקי ההסדרים לאורך השנים",
+   "h1": "ארכיון חוקי ההסדרים",
    "overflowPx": 0,
    "otherKeyIntact": true,
    "errors": [],
@@ -951,7 +1086,7 @@
   {
    "viewport": "390",
    "route": "archive?tab=topics",
-   "h1": "חוקי ההסדרים לאורך השנים",
+   "h1": "ארכיון חוקי ההסדרים",
    "overflowPx": 0,
    "otherKeyIntact": true,
    "errors": [],
@@ -960,7 +1095,43 @@
   {
    "viewport": "390",
    "route": "archive?tab=search&q=דיור",
-   "h1": "חוקי ההסדרים לאורך השנים",
+   "h1": "ארכיון חוקי ההסדרים",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "390",
+   "route": "archive?tab=search&q=ארנונה",
+   "h1": "ארכיון חוקי ההסדרים",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "390",
+   "route": "archive?tab=cycles",
+   "h1": "ארכיון חוקי ההסדרים",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "390",
+   "route": "archive?tab=amended",
+   "h1": "ארכיון חוקי ההסדרים",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "390",
+   "route": "archive?tab=docs",
+   "h1": "ארכיון חוקי ההסדרים",
    "overflowPx": 0,
    "otherKeyIntact": true,
    "errors": [],
@@ -969,7 +1140,16 @@
   {
    "viewport": "390",
    "route": "archive?tab=history",
-   "h1": "חוקי ההסדרים לאורך השנים",
+   "h1": "ארכיון חוקי ההסדרים",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "390",
+   "route": "archive?tab=sources",
+   "h1": "ארכיון חוקי ההסדרים",
    "overflowPx": 0,
    "otherKeyIntact": true,
    "errors": [],
