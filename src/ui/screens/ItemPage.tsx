@@ -61,9 +61,12 @@ export function ItemPage({ id, anchor }: { id: string; anchor?: string }) {
         <button className="ghost" onClick={() => setQuick(true)}><Icon name="pen" />עריכה מהירה</button>
       </PageHead>
 
-      <div className="stepper" role="group" tabIndex={0} aria-label="שלבי ההליך" style={{ marginBottom: 18 }}>
-        {t.procedure_stages.map((s) => <span key={s.id} className={s.order < (stage?.order ?? 0) ? 'done' : s.id === item.stage_id ? 'now' : ''} aria-current={s.id === item.stage_id ? 'step' : undefined}>{s.order}. {s.name}</span>)}
-      </div>
+      <section className="progress-steps" aria-label="שלבי ההליך" style={{ marginBottom: 22 }}>
+        <p className="small"><b>שלב {stage?.order} מתוך {t.procedure_stages.length}: {stage?.name}</b>{(() => { const next = t.procedure_stages.find((s) => s.order === (stage?.order ?? 0) + 1); return next ? <span className="muted"> · הבא: {next.name}</span> : null; })()}</p>
+        <ol>
+          {t.procedure_stages.map((s) => <li key={s.id} className={s.order < (stage?.order ?? 0) ? 'done' : s.id === item.stage_id ? 'now' : ''} aria-current={s.id === item.stage_id ? 'step' : undefined} title={`${s.order}. ${s.name}`}><span className="sr-only">{s.order}. {s.name}{s.order < (stage?.order ?? 0) ? ' (הושלם)' : s.id === item.stage_id ? ' (השלב הנוכחי)' : ''}</span></li>)}
+        </ol>
+      </section>
 
       {hits.length > 0 && (
         <Card id="top" title="חריגים בפריט" sub="לחיצה מובילה לחלק בדף שבו מטפלים בחריג">
@@ -73,8 +76,8 @@ export function ItemPage({ id, anchor }: { id: string; anchor?: string }) {
         </Card>
       )}
 
-      <nav className="chips no-print" aria-label="חלקי הדף" style={{ marginBottom: 18 }}>
-        {SECTIONS.map(([k, l]) => <a key={k} className="chip" href={`#/item/${id}/${k}`}>{l}</a>)}
+      <nav className="jump no-print" aria-label="חלקי הדף">
+        {SECTIONS.map(([k, l]) => <a key={k} href={`#/item/${id}/${k}`}>{l}</a>)}
       </nav>
 
       <div className="grid c2">

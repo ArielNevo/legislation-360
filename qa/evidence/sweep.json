@@ -1,11 +1,20 @@
 {
- "at": "2026-12-14T00:48:13.933Z",
+ "at": "2026-12-14T02:18:48.340Z",
  "base": "http://localhost:4180/",
  "foreignKeys": [],
  "results": [
   {
    "viewport": "1440",
    "route": "dashboard",
+   "h1": "חוק ההסדרים 2027–2028",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "1440",
+   "route": "dashboard?welcome=1",
    "h1": "חוק ההסדרים 2027–2028",
    "overflowPx": 0,
    "otherKeyIntact": true,
@@ -294,6 +303,15 @@
   {
    "viewport": "1024",
    "route": "dashboard",
+   "h1": "חוק ההסדרים 2027–2028",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "1024",
+   "route": "dashboard?welcome=1",
    "h1": "חוק ההסדרים 2027–2028",
    "overflowPx": 0,
    "otherKeyIntact": true,
@@ -582,6 +600,15 @@
   {
    "viewport": "768",
    "route": "dashboard",
+   "h1": "חוק ההסדרים 2027–2028",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "768",
+   "route": "dashboard?welcome=1",
    "h1": "חוק ההסדרים 2027–2028",
    "overflowPx": 0,
    "otherKeyIntact": true,
@@ -870,6 +897,15 @@
   {
    "viewport": "390",
    "route": "dashboard",
+   "h1": "חוק ההסדרים 2027–2028",
+   "overflowPx": 0,
+   "otherKeyIntact": true,
+   "errors": [],
+   "axe": []
+  },
+  {
+   "viewport": "390",
+   "route": "dashboard?welcome=1",
    "h1": "חוק ההסדרים 2027–2028",
    "overflowPx": 0,
    "otherKeyIntact": true,

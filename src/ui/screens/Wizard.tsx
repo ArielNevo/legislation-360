@@ -300,7 +300,7 @@ function Editor({ card, onSaved, write, repo, me }: { card: MeasurementCard; onS
                 <button onClick={() => { save(); setTimeout(() => window.print(), 50); }}><Icon name="print" />הדפסה או שמירה כ-PDF</button>
                 <button className="ghost" onClick={() => downloadFile(`measurement-card-${c.id}.json`, JSON.stringify(toMeddadin(c, inds, t.indicator_targets), null, 2), 'application/json')}><Icon name="download" />JSON למערכת מדדין</button>
                 {item && canEdit && c.status !== 'attached' && <button className="ghost" onClick={() => { if (!save()) return; const cur = repo.get('measurement_cards', c.id)!; write(() => setC(repo.update('measurement_cards', c.id, { status: 'attached' }, cur.version, me)), 'הכרטיס צורף לפריט'); }}>צירוף הכרטיס לפריט</button>}
-                <p className="small muted">מבנה ה-JSON נגזר ממודל הנתונים של הדגמת מדדין (TODO: לאשר מול הממשק בפועל). הכרטיס המודפס נושא את חתימת יחידת ה-CDO.</p>
+                <p className="small muted">מבנה ה-JSON נגזר ממודל הנתונים של הדגמת מדדין (בטיוטה, יאומת מול הממשק בפועל). הכרטיס המודפס נושא את חתימת יחידת ה-CDO.</p>
               </div>
             </Card>
           </div>

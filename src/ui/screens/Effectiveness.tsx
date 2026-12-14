@@ -77,7 +77,7 @@ export function Concept() {
   return (
     <div className="grid c2">
       <Card title="עקרון-העל: הכלי מול היעד">
-        <div className="table-wrap"><table className="t">
+        <div className="table-wrap" tabIndex={0} role="region" aria-label="הכלי מול היעד"><table className="t">
           <thead><tr><th scope="col">ציר</th><th scope="col">רמות</th><th scope="col">שאלה מנחה</th></tr></thead>
           <tbody>
             <tr><td><b>מדידת הכלי</b></td><td>תשומות · תהליך · תפוקות</td><td>האם הפעילות יושמה?</td></tr>
@@ -88,14 +88,14 @@ export function Concept() {
         <p className="small" style={{ marginTop: 10 }}>חוק יכול להיות מיושם במלואו ולא להשיג את מטרתו. ובלי מדידת הכלי, קשה להבין למה מדידת היעד מראה (או לא מראה) תוצאות. סדר המדדים תמיד מכלי ליעד.</p>
       </Card>
       <Card title={<Term k="diagnosis">מטריצת האבחנה</Term>}>
-        <div className="table-wrap"><table className="t matrix">
+        <div className="table-wrap" tabIndex={0} role="region" aria-label="מטריצת האבחנה"><table className="t matrix">
           <thead><tr><th scope="col"><span className="sr-only">כלי</span></th><th scope="col">היעד הושג</th><th scope="col">היעד לא הושג</th></tr></thead>
           <tbody>
             <tr><th scope="row">הכלי הושג</th><td><StatusBadge domain="diagnosis" value="works" /></td><td><StatusBadge domain="diagnosis" value="logic_problem" /></td></tr>
             <tr><th scope="row">הכלי לא הושג</th><td><StatusBadge domain="diagnosis" value="other_cause" /></td><td><StatusBadge domain="diagnosis" value="implementation_problem" /></td></tr>
           </tbody>
         </table></div>
-        <p className="small" style={{ marginTop: 10 }}>"הושג" = רוב המדדים בקבוצה שיש להם נתון עמדו ביעד של אותה שנה (TODO: לאשר את כלל הרוב).</p>
+        <p className="small" style={{ marginTop: 10 }}>"הושג" = רוב המדדים בקבוצה שיש להם נתון עמדו ביעד של אותה שנה (כלל בטיוטה, ממתין לאישור).</p>
       </Card>
       <Card title="מחזור החיים של המדידה">
         <ol style={{ paddingInlineStart: 20, margin: 0 }}>

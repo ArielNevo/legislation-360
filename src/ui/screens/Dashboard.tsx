@@ -4,14 +4,11 @@ import { KEY_DATES, THRESHOLDS } from '../../config/settings';
 import { canSeeWorkload, ROLE_LABELS } from '../../core/permissions';
 import { activeUnits, approverBlockedIds, daysBetween, isApproverBlock, EXCEPTION_ACTION, EXCEPTION_LABELS, findExceptions, type ExceptionKind } from '../../core/rules';
 import { loadSnapshots, yesterdayOf } from '../../core/snapshots';
-import { readJSON, writeJSON } from '../../core/storage';
 import { HBars, LineChart } from '../charts';
-import { Card, Empty, fmtDate, Icon, ItemLink, Num, SeverityTag, Term } from '../kit';
+import { Card, Empty, fmtDate, Icon, ItemLink, Num, SeverityTag, Tabs, Term } from '../kit';
 import { useStore, useTables } from '../store';
 import { morningBrief } from '../brief';
-import { TutorialVideo } from './Guide';
 
-const HERO_KEY = 'l360.hero.hidden';
 
 export function Dashboard() {
   const { today, me, log } = useStore();
@@ -23,7 +20,6 @@ export function Dashboard() {
   const units = activeUnits(t);
   const item = (id: string) => t.legislative_items.find((i) => i.id === id);
   const person = (id?: string) => t.people.find((p) => p.id === id);
-  const [hideHero, setHideHero] = useState(() => readJSON<boolean>(HERO_KEY, false));
   const bench = t.cycles.find((c) => c.closed)?.benchmark;
 
   const critical = hits.filter((h) => h.severity === 'critical');
@@ -75,9 +71,8 @@ export function Dashboard() {
   const milestones = (cycle?.target_dates.length ? cycle.target_dates : Object.values(KEY_DATES)).map((d) => ({ ...d, days: daysBetween(today, d.date) })).filter((d) => d.days >= 0);
   const span = Math.max(1, ...milestones.map((d) => d.days));
   const spark = (key: string) => snaps.slice(-30).map((s) => s.values[key]).filter((v) => typeof v === 'number');
-  const decisionsOpen = t.decisions.filter((d) => !d.deleted_at).length;
-  const cardsCount = t.measurement_cards.filter((c) => !c.deleted_at).length;
   const [q, setQ] = useState('');
+  const [view, setView] = useState<'today' | 'trends'>('today');
   useEffect(() => { document.title = `${cycle?.name ?? 'לוח בקרה'} · Legislation 360`; }, [cycle?.name]);
 
   return (
@@ -104,7 +99,7 @@ export function Dashboard() {
             <input id="dash-archive-q" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="מה מחפשים?" />
             <button type="submit"><Icon name="search" />חיפוש</button>
           </div>
-          {hideHero && <button type="button" className="ghost sm on-dark" onClick={() => { setHideHero(false); writeJSON(HERO_KEY, false); }}><Icon name="play" />סרטון הדרכה</button>}
+          <a className="on-dark-link" href="#/guide"><Icon name="play" size={16} />איך עובדים כאן? סרטון של שתי דקות וחצי</a>
         </form>
       </section>
 
@@ -138,32 +133,8 @@ export function Dashboard() {
         </a>
       </div>
 
-      {/* Quick start: where to go, and the tutorial for first-timers */}
-      <div className={`grid ${hideHero ? '' : 'c2'} rise`} style={{ marginBottom: 6 }}>
-        <section className="card" aria-labelledby="quick-h">
-          <div className="card-h"><h2 id="quick-h">לאן ממשיכים</h2></div>
-          <div className={`tiles ${hideHero ? 'wide' : ''}`}>
-            <a className="tile" href="#/mine"><Icon name="inbox" /><b>העבודה שלי</b><span>מה מחכה לי לטיפול</span></a>
-            <a className="tile" href="#/decisions"><Icon name="flag" /><b>החלטות ושלבים</b><span><span className="num">{decisionsOpen}</span> החלטות בחוברת</span></a>
-            <a className="tile" href="#/cards"><Icon name="ruler" /><b>כרטיסי מדידה</b><span><span className="num">{cardsCount}</span> כרטיסים</span></a>
-            <a className="tile" href="#/archive"><Icon name="book" /><b>ארכיון חוקי ההסדרים</b><span>מה עשינו בעבר, מאז 1985</span></a>
-          </div>
-        </section>
-        {!hideHero && (
-          <section className="card welcome" aria-labelledby="hero-h">
-            <div className="card-h"><h2 id="hero-h">חדשים כאן? שתי דקות וחצי</h2>
-              <button className="ghost sm" onClick={() => { setHideHero(true); writeJSON(HERO_KEY, true); }}>הסתרת הסרטון</button></div>
-            <TutorialVideo onPlay={() => log('dashboard', 'video_play')} />
-            <p className="small muted" style={{ margin: '10px 0 0' }}>Legislation 360 עוקבת אחרי כל פרק מההחלטה ועד הכנסת, מסמנת מה תקוע ואצל מי, ומוודאת שלכל חוק יש כרטיס מדידה. <a href="#/guide">למדריך המלא</a></p>
-          </section>
-        )}
-      </div>
-
-      {criticalShare > THRESHOLDS.criticalShareAlarm && (
-        <p className="card flat small" role="note"><Icon name="info" size={16} /> {Math.round(criticalShare * 100)}% מהפריטים מסומנים כקריטיים — מעל סף ההתראה ({THRESHOLDS.criticalShareAlarm * 100}%).
-          ייתכן שהספים דורשים כיול; הם מוגדרים בקובץ ההגדרות ואינם משתנים בלי אישור.</p>
-      )}
-
+      <Tabs label="תצוגת לוח הבקרה" value={view} onChange={setView} tabs={[['today', 'היום'], ['trends', 'מגמות ועומסים']]} />
+      {view === 'today' && <>
       {/* Layer 2 — what requires a decision today */}
       <div className="grid c2">
         <Card id="decide" title="דורש החלטה היום" sub={`${critical.length} קריטיים · ${warnings.length} אזהרות · מוצגים ${decideToday.length}: קודם קריטיים, ואחריהם הוותיקים ביותר`}>
@@ -189,8 +160,13 @@ export function Dashboard() {
         </Card>
       </div>
 
-      {/* Layer 3 — context */}
-      <h2 className="sr-only">הקשר ומגמות</h2>
+      </>}
+      {view === 'trends' && <>
+      {criticalShare > THRESHOLDS.criticalShareAlarm && (
+        <p className="card flat small" role="note"><Icon name="info" size={16} /> {Math.round(criticalShare * 100)}% מהפריטים מסומנים כקריטיים — מעל סף ההתראה ({THRESHOLDS.criticalShareAlarm * 100}%).
+          ייתכן שהספים דורשים כיול; הם מוגדרים בקובץ ההגדרות ואינם משתנים בלי אישור.</p>
+      )}
+
       <div className="grid c2">
         <Card title="משפך הפריטים לפי שלב" sub="יחידות עבודה פעילות; פרק מפוצל נספר דרך הסימנים שלו">
           <HBars rows={funnel.map((f) => ({ ...f, href: '#/items' }))} max={units.length} />
@@ -220,6 +196,7 @@ export function Dashboard() {
           </dl>
         </Card>
       </div>
+      </>}
     </div>
   );
 }

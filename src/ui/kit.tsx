@@ -19,6 +19,7 @@ const PATHS: Record<string, string> = {
   return: 'M9 14 4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3',
   home: 'M4 11 12 4l8 7M6 9.5V20h12V9.5',
   inbox: 'M4 13h4l2 3h4l2-3h4M5 5h14l1 8v6H4v-6l1-8Z',
+  filter: 'M4 6h16M7 12h10M10 18h4',
   list: 'M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01',
   link: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
   pen: 'M4 20h4L19 9l-4-4L4 16v4ZM13.5 6.5l4 4',
@@ -81,7 +82,7 @@ export function Term({ k, children }: { k: string; children?: ReactNode }) {
       <button type="button" className="term-btn" aria-expanded={open} aria-describedby={open ? id : undefined} onClick={() => setOpen((o) => !o)}>
         {children ?? g.term}
       </button>
-      {open && <span role="tooltip" id={id} className="term-pop"><b>{g.term}</b>{g.def}{g.todo && <><br /><em>TODO: לאשר את ההגדרה</em></>} <a href={`#/glossary#${k}`}>במילון</a></span>}
+      {open && <span role="tooltip" id={id} className="term-pop"><b>{g.term}</b>{g.def}{g.todo && <><br /><em>הגדרה בטיוטה, ממתינה לאישור</em></>} <a href={`#/glossary#${k}`}>במילון</a></span>}
     </span>
   );
 }

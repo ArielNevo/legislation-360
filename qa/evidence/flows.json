@@ -1,5 +1,5 @@
 {
- "at": "2026-12-14T00:46:20.051Z",
+ "at": "2026-12-14T02:19:08.635Z",
  "results": [
   {
    "name": "landing for \"מתכלל חוק ההסדרים\" → #/dashboard",
@@ -94,7 +94,7 @@
   {
    "name": "Treasury nav holds only decisions, measurement cards (read only), the archive and help",
    "ok": true,
-   "detail": "#/decisions,#/cards,#/archive,#/guide,#/glossary"
+   "detail": "#/decisions,#/cards,#/archive,#/guide,#/guide,#/glossary"
   },
   {
    "name": "Treasury typing #/items sees the decisions screen instead",
@@ -193,6 +193,31 @@
   },
   {
    "name": "no page errors in the archive flow",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "first visit opens the welcome window",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "choosing \"measurement lead\" starts at the measurement screen",
+   "ok": true,
+   "detail": "/effectiveness"
+  },
+  {
+   "name": "the welcome window does not return after a choice",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "the area bar marks \"measurement\" as current",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "no page errors in the welcome flow",
    "ok": true,
    "detail": ""
   }

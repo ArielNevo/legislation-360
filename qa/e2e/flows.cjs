@@ -8,7 +8,9 @@ const results = [];
 const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok, detail: String(detail) }); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? ' — ' + detail : ''}`); };
 
 async function fresh(b, opts = {}) {
-  const ctx = await b.newContext({ viewport: { width: 1440, height: 900 }, ...opts });
+  const { welcome, ...o } = opts; void welcome;
+  const ctx = await b.newContext({ viewport: { width: 1440, height: 900 }, ...o });
+  if (!opts.welcome) await ctx.addInitScript(() => localStorage.setItem('l360.welcome.done', 'true'));
   const p = await ctx.newPage();
   const errors = [];
   p.on('pageerror', (e) => errors.push(String(e)));
@@ -50,7 +52,7 @@ const asRole = async (p, personId) => { await p.evaluate((id) => localStorage.se
     check('dashboard "critical" KPI equals items listed under the critical filter', kpi === listed, `KPI ${kpi}, list ${listed}`);
     const navBadge = await p.$eval('a[href="#/mine"] .count, a[href="#/mine"] .badge', (e) => Number(e.textContent)).catch(() => NaN);
     await p.goto(BASE + '#/mine'); await p.waitForTimeout(400);
-    const mineLede = await p.$eval('.lede, header p', (e) => e.textContent).catch(() => '');
+    const mineLede = await p.$eval('main .lede', (e) => e.textContent).catch(() => '');
     check('"my work" nav badge matches the my-work summary', !Number.isNaN(navBadge) && mineLede.includes(String(navBadge)), `badge ${navBadge}; lede "${mineLede.trim()}"`);
     await ctx.close();
   }
@@ -196,6 +198,20 @@ const asRole = async (p, personId) => { await p.evaluate((id) => localStorage.se
     await p.click('[role=tab]:has-text("חוקים לפי שנים")'); await p.waitForTimeout(300);
     check('cycles tab lists 2017–2018 and shows 2027 as pending, with no law', (await p.textContent('main')).includes('2017') && (await p.textContent('main')).includes('אין חוק שהתקבל'));
     check('no page errors in the archive flow', errors.length === 0, errors.join(' | '));
+    await ctx.close();
+  }
+
+  // 9. First visit: the welcome window explains the three questions and starts each role in its own place
+  {
+    const { ctx, p, errors } = await fresh(b, { welcome: true });
+    await p.goto(BASE); await p.waitForSelector('.app');
+    check('first visit opens the welcome window', await p.isVisible('dialog.welcome-dlg'));
+    await p.click('.role-card:has-text("אחראי מדידה")'); await p.waitForTimeout(300);
+    check('choosing "measurement lead" starts at the measurement screen', p.url().endsWith('#/effectiveness'), p.url().split('#')[1]);
+    await p.reload(); await p.waitForSelector('.app'); await p.waitForTimeout(300);
+    check('the welcome window does not return after a choice', !(await p.isVisible('dialog.welcome-dlg')));
+    check('the area bar marks "measurement" as current', (await p.textContent('.area-link[aria-current]'))?.includes('מדידה'));
+    check('no page errors in the welcome flow', errors.length === 0, errors.join(' | '));
     await ctx.close();
   }
 

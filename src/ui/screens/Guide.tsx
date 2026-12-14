@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Card, Icon, PageHead, StatusBadge, Term } from '../kit';
+import { reopenWelcome } from '../Welcome';
 import { DECISION_SLA } from '../../config/decisions';
 import { useStore } from '../store';
 
@@ -85,7 +86,9 @@ export default function Guide() {
   const { log, me } = useStore();
   return (
     <>
-      <PageHead eyebrow="עזרה" title="סרטון ומדריך" lede="שני סרטונים קצרים: היכרות עם המערכת, והחלטות החוברת עם המדידה. לכל אחד תמלול בפרקים, והכתוביות בעברית מופעלות כברירת מחדל." />
+      <PageHead eyebrow="עזרה" title="סרטון ומדריך" lede="שני סרטונים קצרים: היכרות עם המערכת, והחלטות החוברת עם המדידה. לכל אחד תמלול בפרקים, והכתוביות בעברית מופעלות כברירת מחדל.">
+        <button className="ghost" onClick={reopenWelcome}><Icon name="sparkle" />מסך ההיכרות ובחירת תפקיד</button>
+      </PageHead>
       <div className="grid c2">
         <Card title="סרטון ההדרכה"><TutorialVideo onPlay={() => log('guide', 'video_play')} /></Card>
         <Card title="פרקי הסרטון (תמלול)"><Chapters set="tutorial" items={CHAPTERS} /></Card>

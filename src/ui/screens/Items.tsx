@@ -13,7 +13,7 @@ export const hashParams = () => new URLSearchParams(location.hash.split('?')[1] 
 
 type Col = { key: string; label: string; get: (i: LegislativeItem) => string | number; render?: (i: LegislativeItem) => React.ReactNode; num?: boolean };
 const COLS_KEY = 'l360.items.cols';
-const DEFAULT_COLS = ['sev', 'stage', 'coordination', 'drafting', 'pages', 'lead', 'gate1', 'confirmed'];
+const DEFAULT_COLS = ['sev', 'stage', 'coordination', 'pages', 'lead', 'confirmed'];
 
 export function Items() {
   const { me, today, log } = useStore();
@@ -37,7 +37,7 @@ export function Items() {
   const COLS: Col[] = [
     { key: 'sev', label: 'חומרה', get: (i) => SEVERITY_ORDER[itemSeverity(hits, i.id)], render: (i) => <SeverityTag s={itemSeverity(hits, i.id)} /> },
     { key: 'type', label: 'סוג', get: (i) => ACTIVITY_TYPES[i.legislation_type].label },
-    { key: 'stage', label: 'שלב', get: (i) => stage(i)?.order ?? 0, render: (i) => stage(i)?.name },
+    { key: 'stage', label: 'שלב', get: (i) => stage(i)?.order ?? 0, render: (i) => <span className="cell-stage">{stage(i)?.name}</span> },
     { key: 'coordination', label: 'תיאום', get: (i) => statusDef('coordination', i.coordination_status).label, render: (i) => <StatusBadge domain="coordination" value={i.coordination_status} /> },
     { key: 'drafting', label: 'הבניה', get: (i) => statusDef('drafting', i.drafting_status).label, render: (i) => <StatusBadge domain="drafting" value={i.drafting_status} /> },
     { key: 'pages', label: 'עמודים', num: true, get: (i) => i.pages_done / (i.pages_total || 1), render: (i) => <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}><Bar value={i.pages_done} max={i.pages_total} label={`${i.pages_done} מתוך ${i.pages_total} עמודים`} /><span className="num">{i.pages_done}/{i.pages_total}</span></div> },
@@ -84,6 +84,7 @@ export function Items() {
     downloadFile(`legislation360-items-${today}.csv`, toCSV([['מזהה', 'כותרת', ...shown.map((c) => c.label)], ...ordered.map((i) => [i.id, i.title, ...shown.map((c) => text(c, i))])]));
     log('items', 'export', String(ordered.length));
   };
+  const [more, setMore] = useState(() => [sev, ex, coord, stageF, typeF].some(Boolean));
   const active = [q, sev, ex, coord, stageF, typeF].filter(Boolean).length;
   // A split chapter is shown as a grouping row above its signs, but only work units are counted (as on the dashboard).
   const splitParents = new Set(t.legislative_items.filter((i) => i.parent_id && !i.deleted_at).map((i) => i.parent_id));
@@ -101,31 +102,36 @@ export function Items() {
         <select id="scope" value={scope} onChange={(e) => setScope(e.target.value as 'active')}>
           <option value="active">פריטים פעילים</option><option value="mine">רק שלי</option><option value="blocked">חסומים ע"י גורם מאשר</option><option value="all">כולל חוקים בתוקף</option>
         </select>
-        <label className="sr-only" htmlFor="sev">חומרה</label>
-        <select id="sev" value={sev} onChange={(e) => setSev(e.target.value)}>
-          <option value="">כל החומרות</option><option value="critical">קריטי</option><option value="warning">אזהרה</option><option value="info">לידיעה</option><option value="none">תקין</option>
-        </select>
-        <label className="sr-only" htmlFor="coord">תיאום</label>
-        <select id="coord" value={coord} onChange={(e) => setCoord(e.target.value)}>
-          <option value="">כל מצבי התיאום</option>{Object.entries(STATUS.coordination).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
-        </select>
-        <label className="sr-only" htmlFor="ex">סוג חריג</label>
-        <select id="ex" value={ex} onChange={(e) => setEx(e.target.value)}>
-          <option value="">כל סוגי החריגים</option>{(Object.keys(EXCEPTION_LABELS) as ExceptionKind[]).map((k) => <option key={k} value={k}>{EXCEPTION_LABELS[k]}</option>)}
-        </select>
-        <label className="sr-only" htmlFor="stageF">שלב</label>
-        <select id="stageF" value={stageF} onChange={(e) => setStageF(e.target.value)}>
-          <option value="">כל השלבים</option>{[...t.procedure_stages].sort((a, b) => a.order - b.order).map((st) => <option key={st.id} value={st.id}>{st.name}</option>)}
-        </select>
-        <label className="sr-only" htmlFor="typeF">סוג פעילות</label>
-        <select id="typeF" value={typeF} onChange={(e) => setTypeF(e.target.value)}>
-          <option value="">כל הסוגים</option>{Object.entries(ACTIVITY_TYPES).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
-        </select>
+        <button className={'ghost sm' + (more ? ' on' : '')} aria-expanded={more} aria-controls="more-filters" onClick={() => setMore((m) => !m)}><Icon name="filter" size={16} />מסננים{active - (q ? 1 : 0) > 0 ? ` (${active - (q ? 1 : 0)})` : ''}</button>
         {active > 0 && <button className="quiet" onClick={() => { setQ(''); setSev(''); setEx(''); setCoord(''); setStageF(''); setTypeF(''); }}>ניקוי {active} מסננים</button>}
         <span className="muted small" aria-live="polite">{unitCount} יחידות עבודה{ordered.length > unitCount ? ` · ${ordered.length - unitCount} פרק מפוצל מוצג כשורת קיבוץ` : ''}</span>
         <span className="spacer" />
         <button className="ghost sm" aria-expanded={chooser} onClick={() => setChooser((c) => !c)}><Icon name="list" size={16} />עמודות</button>
       </div>
+      {more && (
+        <div className="toolbar sub-filters" id="more-filters">
+          <label className="sr-only" htmlFor="sev">חומרה</label>
+          <select id="sev" value={sev} onChange={(e) => setSev(e.target.value)}>
+            <option value="">כל החומרות</option><option value="critical">קריטי</option><option value="warning">אזהרה</option><option value="info">לידיעה</option><option value="none">תקין</option>
+          </select>
+          <label className="sr-only" htmlFor="coord">תיאום</label>
+          <select id="coord" value={coord} onChange={(e) => setCoord(e.target.value)}>
+            <option value="">כל מצבי התיאום</option>{Object.entries(STATUS.coordination).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
+          </select>
+          <label className="sr-only" htmlFor="ex">סוג חריג</label>
+          <select id="ex" value={ex} onChange={(e) => setEx(e.target.value)}>
+            <option value="">כל סוגי החריגים</option>{(Object.keys(EXCEPTION_LABELS) as ExceptionKind[]).map((k) => <option key={k} value={k}>{EXCEPTION_LABELS[k]}</option>)}
+          </select>
+          <label className="sr-only" htmlFor="stageF">שלב</label>
+          <select id="stageF" value={stageF} onChange={(e) => setStageF(e.target.value)}>
+            <option value="">כל השלבים</option>{[...t.procedure_stages].sort((a, b) => a.order - b.order).map((st) => <option key={st.id} value={st.id}>{st.name}</option>)}
+          </select>
+          <label className="sr-only" htmlFor="typeF">סוג פעילות</label>
+          <select id="typeF" value={typeF} onChange={(e) => setTypeF(e.target.value)}>
+            <option value="">כל הסוגים</option>{Object.entries(ACTIVITY_TYPES).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
+          </select>
+        </div>
+      )}
       {chooser && (
         <fieldset className="card flat" style={{ border: 0 }}>
           <legend className="sr-only">בחירת עמודות</legend>
