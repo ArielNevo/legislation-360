@@ -1,5 +1,5 @@
 {
- "at": "2026-12-14T00:32:51.293Z",
+ "at": "2026-12-14T00:46:20.051Z",
  "results": [
   {
    "name": "landing for \"מתכלל חוק ההסדרים\" → #/dashboard",
@@ -165,6 +165,21 @@
    "name": "quoted phrase search returns results",
    "ok": true,
    "detail": "10"
+  },
+  {
+   "name": "extractive answer quotes sentences with a citation number that opens the result",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "citation moves focus to the cited result",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "a Knesset id finds the law first",
+   "ok": true,
+   "detail": ""
   },
   {
    "name": "a typo offers \"did you mean\"",

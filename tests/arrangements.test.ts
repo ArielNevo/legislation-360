@@ -3,7 +3,7 @@ import knesset from '../src/archive/knesset.json';
 import curated from '../src/archive/curated.json';
 import research from '../src/archive/arrangements.json';
 import { Engine, hlRegex } from '../src/core/searchEngine';
-import { amendedRanking, billBucket, buildCorpus, crossCheck, cycles, didYouKnow, type Curated, type Knesset, type Research } from '../src/core/arrangements';
+import { amendedRanking, billBucket, buildCorpus, crossCheck, cycles, didYouKnow, idLookup, quoteSentences, type Curated, type Knesset, type Research } from '../src/core/arrangements';
 
 const K = knesset as unknown as Knesset, C = curated as unknown as Curated, R = research as unknown as Research;
 const corpus = buildCorpus(K, C, R);
@@ -63,5 +63,19 @@ describe('insights', () => {
     const lines = didYouKnow(K, C);
     expect(lines.length).toBeGreaterThanOrEqual(5);
     expect(lines.join(' ')).not.toMatch(/undefined|NaN/);
+  });
+});
+
+describe('portal answer layer', () => {
+  it('quotes sentences word for word from the results, with the result index', () => {
+    const r = eng.run('חברה מתחילה');
+    const list = [...r.scores.entries()].sort((a, b) => b[1] - a[1]).map(([d]) => corpus[d]);
+    const q = quoteSentences(list, hlRegex(r.hl));
+    expect(q.length).toBeGreaterThan(0);
+    for (const { s, i } of q) expect(list[i].body.includes(s)).toBe(true);
+  });
+  it('looks up a Knesset id, and ignores words', () => {
+    expect(idLookup(corpus, K, '2242332').some((d) => d.kind === 'law')).toBe(true);
+    expect(idLookup(corpus, K, 'נמלים')).toEqual([]);
   });
 });

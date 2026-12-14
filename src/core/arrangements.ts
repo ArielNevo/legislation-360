@@ -200,3 +200,36 @@ export function summarizeHits(docs: ADoc[]) {
   const top = <T,>(m: Map<T, number>, n: number) => [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, n);
   return { total: docs.length, first: years.length ? Math.min(...years) : null, last: years.length ? Math.max(...years) : null, byKind: top(byKind, 12), cycles: top(cyc, 3), committees: top(committees, 2) };
 }
+
+/** Split prose into sentences; list-like segments (names joined by " · ") are not prose and are skipped. */
+export function sentencesOf(text: string): string[] {
+  return text.split('\n').filter((seg) => (seg.match(/ · /g)?.length ?? 0) < 2)
+    .flatMap((seg) => seg.split(/(?<=[.!?;])\s+(?=[^\s\d])/))
+    .map((s) => s.trim()).filter((s) => s.length >= 30 && s.length <= 360);
+}
+
+/**
+ * The extractive answer of the CDO portals: sentences copied word for word from the top results, ranked by how many of
+ * the searched forms they contain (then by shortness). No sentence is written by a model. `i` is the result's index.
+ */
+export function quoteSentences(docs: ADoc[], re: RegExp | null, max = 4, perDoc = 2, scan = 12): { s: string; i: number }[] {
+  if (!re) return [];
+  const cand: { s: string; i: number; score: number }[] = [];
+  docs.slice(0, scan).forEach((d, i) => {
+    const mine = sentencesOf(d.body).map((s) => {
+      const hits = new Set((s.match(new RegExp(re.source, 'g' + re.flags.replace('g', ''))) ?? []).map((m) => m.toLowerCase()));
+      return { s, i, score: hits.size - s.length / 2000 };
+    }).filter((c) => c.score > 0).sort((a, b) => b.score - a.score).slice(0, perDoc);
+    cand.push(...mine);
+  });
+  return cand.sort((a, b) => b.score - a.score || a.i - b.i).slice(0, max).map(({ s, i }) => ({ s, i }));
+}
+
+/** A query that is only a number looks up a Knesset bill or law id, or a bill's number in the gazette. */
+export function idLookup(corpus: ADoc[], k: Knesset, q: string): ADoc[] {
+  const t = q.trim().replace(/^מס(פר|['׳])?\s*/, '');
+  if (!/^\d{2,8}$/.test(t)) return [];
+  const n = Number(t);
+  const byNum = new Set(k.bills.filter((b) => b.num === n).map((b) => b.id));
+  return corpus.filter((d) => typeof d.ref === 'number' && (d.ref === n || ((d.kind === 'bill' || d.kind === 'private') && byNum.has(d.ref))));
+}

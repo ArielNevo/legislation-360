@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import curatedJson from '../../archive/curated.json';
 import researchJson from '../../archive/arrangements.json';
 import { ARCHIVE_EXAMPLES, ARCHIVE_TOPICS, BILL_BUCKET, CHAPTER_STATUS_TEXT, DOC_KIND, SOURCE_STATUS, TIER_TONE, type ArchiveTopic, type BillBucket, type DocKind } from '../../config/archive';
-import { amendedRanking, buildCorpus, classRanking, cycleLabel, cycles, didYouKnow, KNESSET_BILL_URL, KNESSET_LAW_URL, lawIndex, summarizeHits, type ADoc, type Curated, type KBill, type Knesset, type Research } from '../../core/arrangements';
+import { amendedRanking, buildCorpus, classRanking, cycleLabel, cycles, didYouKnow, idLookup, KNESSET_BILL_URL, KNESSET_LAW_URL, lawIndex, quoteSentences, summarizeHits, type ADoc, type Curated, type KBill, type Knesset, type Research } from '../../core/arrangements';
 import { decisionsOnTopic, lawYear, topicInsight, topicRanking, type Archive as A } from '../../core/archive';
 import { Engine, hlRegex } from '../../core/searchEngine';
 import { Bar, Card, Empty, Field, Icon, PageHead, Tabs } from '../kit';
@@ -111,10 +111,16 @@ function Search({ ctx }: { ctx: Ctx }) {
     for (const { doc } of all) kinds.set(doc.kind, (kinds.get(doc.kind) ?? 0) + 1);
     let list = all.filter(({ doc }) => (!kind || doc.kind === kind) && (!bucket || doc.bucket === bucket));
     list = sort === 'score' ? list.sort((a, b) => b.s - a.s) : list.sort((a, b) => ((sort === 'new' ? -1 : 1) * ((a.doc.year ?? 0) - (b.doc.year ?? 0))) || b.s - a.s);
-    return { list: list.map((x) => x.doc), kinds, hl: r.hl, fuzzy, suggest: ctx.engine.didYouMean(q) };
+    // A bare number is a Knesset id or a bill number: those items come first.
+    const byId = idLookup(ctx.corpus, ctx.k, q).filter((d) => !kind || d.kind === kind);
+    const docs = [...byId, ...list.map((x) => x.doc).filter((d) => !byId.includes(d))];
+    for (const d of byId) if (!all.some((x) => x.doc === d)) kinds.set(d.kind, (kinds.get(d.kind) ?? 0) + 1);
+    return { list: docs, byId: byId.length, kinds, hl: r.hl, fuzzy: fuzzy && !byId.length, suggest: byId.length ? null : ctx.engine.didYouMean(q) };
   }, [q, kind, bucket, from, to, titleOnly, sort, ctx]);
   const re = res ? hlRegex(res.hl) : null;
   const sum = res ? summarizeHits(res.list) : null;
+  const quotes = useMemo(() => (res ? quoteSentences(res.list, re) : []), [res]); // eslint-disable-line react-hooks/exhaustive-deps
+  const openResult = (i: number) => { if (i >= shown) setShown(i + 1); setTimeout(() => { const el = document.getElementById(`res-${i}`); el?.scrollIntoView({ block: 'center' }); el?.focus(); }, 0); };
   const years = Array.from({ length: 2027 - 1985 + 1 }, (_, i) => 1985 + i);
 
   return (
@@ -159,13 +165,21 @@ function Search({ ctx }: { ctx: Ctx }) {
           {res.list.length === 0 ? <div className="card"><Empty title="לא נמצאו תוצאות">נסו מילה אחרת, הרחיבו את טווח השנים או בטלו את הסינון.</Empty></div> : (
             <>
               <div className="card" role="status" style={{ marginBottom: 12 }}>
-                <b>בקצרה:</b> <span className="num">{sum!.total}</span> פריטים{sum!.first && <>, בין <span className="num">{sum!.first}</span> ל-<span className="num">{sum!.last}</span></>}
+                <b>בקצרה:</b> {sum!.total === 1 ? 'פריט אחד' : <><span className="num">{sum!.total}</span> פריטים</>}{sum!.first && <>, בין <span className="num">{sum!.first}</span> ל-<span className="num">{sum!.last}</span></>}
                 {sum!.byKind.length > 1 && <>: {sum!.byKind.slice(0, 4).map(([k, v]) => `${v} ${DOC_KIND[k].plural}`).join(', ')}</>}.
                 {sum!.cycles.length > 0 && <> המחזורים שחוזרים הכי הרבה: {sum!.cycles.map(([c, v]) => `${c} (${v})`).join(', ')}.</>}
                 {sum!.committees.length > 0 && <> הוועדות המטפלות העיקריות: {sum!.committees.map(([c]) => c).join(' ו')}.</>}
               </div>
+              {res.byId > 0 && <p className="small muted" style={{ margin: '0 0 8px' }}>{res.byId === 1 ? 'פריט אחד תואם' : `${res.byId} פריטים תואמים`} את המספר במאגר הכנסת (מזהה חוק, מזהה הצעה או מספר הצעה), והם מוצגים ראשונים.</p>}
+              {quotes.length > 0 && (
+                <section className="card extract" aria-labelledby="extract-h" style={{ marginBottom: 12 }}>
+                  <h2 id="extract-h" className="small">המשפטים הקרובים ביותר לחיפוש</h2>
+                  {quotes.map((c) => <p key={c.s}>"<Marked text={c.s} re={re} />"<button type="button" className="cite" onClick={() => openResult(c.i)} aria-label={`פתיחת תוצאה ${c.i + 1}: ${res.list[c.i].title}`} title={res.list[c.i].title}>{c.i + 1}</button></p>)}
+                  <p className="small muted" style={{ margin: 0 }}>המשפטים מועתקים כלשונם מהפריטים, בלי ניסוח של מודל שפה. המספר מפנה לתוצאה ברשימה.{quotes.some((c) => res.list[c.i].tier !== 'A2') && ' חלק מהמשפטים לקוחים מתקציר מחקר, שאינו מקור רשמי, ולכן כדאי לפתוח את המקור.'}</p>
+                </section>
+              )}
               <ol className="list results" aria-label="תוצאות החיפוש">
-                {res.list.slice(0, shown).map((d) => <Result key={d.id} d={d} re={re} ctx={ctx} />)}
+                {res.list.slice(0, shown).map((d, i) => <Result key={d.id} d={d} n={i + 1} re={re} ctx={ctx} />)}
               </ol>
               {res.list.length > shown && <p style={{ textAlign: 'center' }}><button className="ghost" onClick={() => setShown(shown + PAGE)}>עוד {Math.min(PAGE, res.list.length - shown)} תוצאות (מתוך {res.list.length})</button></p>}
             </>
@@ -200,12 +214,16 @@ function Intro({ ctx, onPick }: { ctx: Ctx; onPick: (q: string) => void }) {
   );
 }
 
-function Result({ d, re, ctx }: { d: ADoc; re: RegExp | null; ctx: Ctx }) {
+function Result({ d, n, re, ctx }: { d: ADoc; n: number; re: RegExp | null; ctx: Ctx }) {
   const [open, setOpen] = useState(false);
+  const { notify } = useStore();
+  const copy = (text: string, done: string) => navigator.clipboard?.writeText(text).then(() => notify(done), () => notify('ההעתקה לא הצליחה', { err: true }));
+  const citation = `${d.title}${d.cycle ? ` (${d.cycle})` : d.year ? ` (${d.year})` : ''}. ${DOC_KIND[d.kind].label}, ${d.tier === 'A2' ? 'מאגר החקיקה של הכנסת' : `מקור ${d.tier}`}${d.url ? `. ${d.url}` : ''}`;
   const sn = snippet(d.head, re) || snippet(d.body, re);
   const hasDetail = d.kind === 'law' || d.kind === 'bill' || d.kind === 'private' || d.kind === 'amended';
   return (
-    <li className="result">
+    <li className="result" id={`res-${n - 1}`} tabIndex={-1}>
+      <span className="rnum num" aria-hidden="true">{n}</span>
       <div className="grow">
         <div className="meta" style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
           <KindBadge kind={d.kind} /><TierBadge tier={d.tier} verified={d.verified} />
@@ -217,6 +235,8 @@ function Result({ d, re, ctx }: { d: ADoc; re: RegExp | null; ctx: Ctx }) {
         <div className="meta">
           {d.url && <Src url={d.url}>{d.kind === 'law' || d.kind === 'bill' || d.kind === 'private' || d.kind === 'amended' ? 'הדף במאגר החקיקה של הכנסת' : 'מקור'}</Src>}
           {hasDetail && <> · <button type="button" className="link-btn" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'הסתרת הפרטים' : 'פרטים'}</button></>}
+          {' · '}<button type="button" className="link-btn" onClick={() => copy(citation, 'הציטוט הועתק')}>העתקת ציטוט</button>
+          {d.url && <>{' · '}<button type="button" className="link-btn" onClick={() => copy(d.url!, 'הקישור הועתק')}>העתקת קישור</button></>}
         </div>
         {open && <Detail d={d} ctx={ctx} />}
       </div>

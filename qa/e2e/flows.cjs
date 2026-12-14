@@ -185,6 +185,12 @@ const asRole = async (p, personId) => { await p.evaluate((id) => localStorage.se
     await p.fill('input[type=search]', '"רשות מקרקעי ישראל"'); await p.waitForTimeout(400);
     const phrase = await p.$$eval('.results .result', (r) => r.length);
     check('quoted phrase search returns results', phrase > 0, `${phrase}`);
+    await p.fill('input[type=search]', 'חברה מתחילה'); await p.waitForTimeout(400);
+    check('extractive answer quotes sentences with a citation number that opens the result', (await p.$$eval('.extract .cite', (c) => c.length)) > 0);
+    await p.click('.extract .cite'); await p.waitForTimeout(200);
+    check('citation moves focus to the cited result', await p.evaluate(() => document.activeElement?.classList.contains('result')));
+    await p.fill('input[type=search]', '2242332'); await p.waitForTimeout(400);
+    check('a Knesset id finds the law first', (await p.textContent('.results .result')).includes('2026'));
     await p.fill('input[type=search]', 'ארנונע'); await p.waitForTimeout(400);
     check('a typo offers "did you mean"', /ארנונה/.test(await p.textContent('main')));
     await p.click('[role=tab]:has-text("חוקים לפי שנים")'); await p.waitForTimeout(300);

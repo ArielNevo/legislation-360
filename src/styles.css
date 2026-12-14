@@ -408,3 +408,11 @@ button.ghost.on-dark:hover { background: transparent; color: #fff; border-color:
   .tiles { grid-template-columns: 1fr; }
   .track li:not(.now):not(:last-child) span:last-child { display: none; }
 }
+.extract h2 { margin: 0 0 8px; font-family: var(--sans); font-weight: 600; color: var(--ink-2); }
+.extract > p:not(.small) { margin: 0 0 10px; line-height: 1.7; }
+.cite { display: inline-grid; place-items: center; min-width: 24px; height: 24px; padding: 0 6px; margin-inline-start: 6px; border-radius: 999px;
+  font-size: 12px; background: var(--paper-2); color: var(--ink); border: 1px solid var(--line-2); vertical-align: middle; }
+.cite:hover { background: var(--ink); color: #fff; }
+.results .result { display: flex; gap: 12px; }
+.results .result:focus { outline: 2px solid var(--info); outline-offset: 4px; border-radius: 8px; }
+.rnum { flex: none; min-width: 26px; color: var(--mute); font-size: 13px; padding-top: 4px; }
