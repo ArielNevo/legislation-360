@@ -47,8 +47,8 @@ jobs:
         run: |
           URL=$(npx supabase status -o json | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const j=JSON.parse(s.slice(s.indexOf('{')));console.log(j.API_URL+' '+j.PUBLISHABLE_KEY)})")
           VITE_SUPABASE_URL=${URL% *} VITE_SUPABASE_PUBLISHABLE_KEY=${URL#* } npm run build:supabase
-          nohup npx vite preview --outDir dist-supabase --port 4180 --strictPort > preview.log 2>&1 &
+          nohup npx vite preview --outDir dist-supabase --host 127.0.0.1 --port 4180 --strictPort > preview.log 2>&1 &
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:4180/ >/dev/null && break; sleep 1; done
           node scripts/verify-deployment.mjs
       - if: failure()
-        run: tail -100 fn.log || true
+        run: tail -100 fn.log preview.log || true
