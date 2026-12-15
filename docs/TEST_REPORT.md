@@ -23,6 +23,6 @@ Not covered by an automated test: the unsaved-changes warning on leaving the pag
 
 Performance (`qa/supabase/perf.mjs`, local 4 vCPU): 10,000 records, 1,000 decisions, 100,004 audit rows, DB 44.3 MB. Snapshot p50 319 ms / p95 328 ms (3.4 MB, audit capped at 5,000). Write p50 282 ms / p95 321 ms. Hosted Free latency will differ.
 
-Not verified: the hosted project (no remote changes made) and hosted CORS with the Pages origin.
+Hosted project (after owner approval, 2026-12-15): `check-environment.mjs` against the hosted URL — Auth reachable, anonymous RPC 401, function 401 unauthenticated, foreign Origin 403, anonymous change_feed empty: PASS; CORS preflight from https://arielnevo.github.io allowed. **public signup disabled: FAIL** until the owner turns it off (token lacks the Auth-config permission). RLS, grants and publication verified by catalog queries. Not yet verified on hosted: sign-in and writes (no users yet).
 
 CI fixes found by the first runs: the git-ignored function bundle must be built before `supabase start`; the seed readiness loop awaited a PostgREST builder with `.catch`; the preview server must bind 127.0.0.1.

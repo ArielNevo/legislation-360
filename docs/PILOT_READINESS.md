@@ -9,7 +9,7 @@
 | Sync & saving states | 75 | Realtime two-user e2e; offline state and unsaved-changes warning not tested automatically; optimistic toast wording gap |
 | Operations (backup, cost) | 70 | scripts verified locally; manual backups on Free |
 | Security | 80 | secret scan, CSP, CORS allowlist; hosted CORS not yet verified |
-| Hosted pilot | 0 → pending | nothing deployed; needs owner approval (OWNER_ACTIONS.he.md) |
+| Hosted pilot | 55 | schema, data and function live and checked; signup still open; no users; Pages build not yet published |
 | **Overall (local)** | **80** | ready to deploy to the Free project after approval, synthetic data only |
 
 Not ready for real data: see DATA_GOVERNANCE.md and FUTURE_MIGRATION.md.
