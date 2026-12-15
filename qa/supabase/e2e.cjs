@@ -151,11 +151,13 @@ async function login(p, u) {
   await T.p.waitForTimeout(800);
   check('Treasury cannot open a legislative item', (await T.p.locator(`label:has(span.sr-only:has-text("${cr.party}")) select`).count()) === 0);
 
-  // 8. Sign out clears the session.
+  // 8. Sign out clears the session, but not the public demo's local workspace (same origin).
+  await A.p.evaluate(() => localStorage.setItem('l360.db', '{"demo":true}'));
   await A.p.click('.sync-bar >> text=יציאה');
   await A.p.waitForSelector('#sb-email', { timeout: 10000 });
   const left = await A.p.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('l360.auth')));
   check('sign-out removes the stored session', left.length === 0, left.join(','));
+  check('sign-out keeps the demo workspace of the same origin', (await A.p.evaluate(() => localStorage.getItem('l360.db'))) === '{"demo":true}');
 
   const errs = [...A.errors, ...C.errors, ...D.errors, ...T.errors];
   check('no uncaught page errors', errs.length === 0, errs.slice(0, 3).join(' | '));

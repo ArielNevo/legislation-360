@@ -3,7 +3,7 @@ import { ROLE_LABELS } from '../core/permissions';
 import type { Person } from '../core/types';
 import { account, clearConflict, useStore, useSync, useWrite } from './store';
 import { sb } from '../auth/supabase';
-import { clearOwnKeys } from '../core/storage';
+import { removeKey, SYNCED_PREF_KEYS } from '../core/storage';
 import { fieldLabel, valueLabel } from '../config/fields';
 
 const fmtTime = (iso?: string) => (iso ? new Date(iso).toLocaleTimeString('he-IL', { timeZone: 'Asia/Jerusalem', hour: '2-digit', minute: '2-digit' }) : '—');
@@ -32,7 +32,9 @@ export function SyncStatus({ me }: { me: Person }) {
       </span>
       <button className="ghost sm" onClick={async () => {
         await sb().auth.signOut().catch(() => undefined);
-        clearOwnKeys();
+        // The pilot shares its origin (and storage) with the public demo: remove only the pilot session's keys,
+        // never the demo's local workspace (l360.db and friends).
+        ['l360.auth', 'l360.snapshots', ...SYNCED_PREF_KEYS].forEach(removeKey);
         location.reload();
       }}>יציאה</button>
     </div>
