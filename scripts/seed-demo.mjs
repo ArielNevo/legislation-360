@@ -20,7 +20,8 @@ export async function seed({ withUsers = true, quiet = false } = {}) {
   // Right after `supabase db reset` the API restarts; wait for it (up to a minute).
   let st;
   for (let i = 0; i < 60; i++) {
-    st = await sb.rpc('l360_status').catch((e) => ({ error: e }));
+    // A PostgREST builder is thenable but has no .catch(): await it inside try.
+    try { st = await sb.rpc('l360_status'); } catch (e) { st = { error: e }; }
     if (!st.error) break;
     await new Promise((r) => setTimeout(r, 1000));
   }
