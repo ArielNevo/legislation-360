@@ -12,7 +12,7 @@
   {
     "name": "header shows person, role and organisation",
     "ok": true,
-    "detail": "נועה אלמוג · מתכלל חוק ההסדריםמשרד המשפטים (דמה) · סונכרן 03:14נשמריציאה"
+    "detail": "נועה אלמוג · מתכלל חוק ההסדריםמשרד המשפטים (דמה) · סונכרן 04:14נשמריציאה"
   },
   {
     "name": "saving state shown as the word \"נשמר\"",
@@ -67,7 +67,7 @@
   {
     "name": "Treasury user is shown with the Treasury organisation",
     "ok": true,
-    "detail": "נועה ינאי · נציג/ת משרד האוצרמשרד האוצר – אגף התקציבים (דמה) · סונכרן 03:14נשמרי"
+    "detail": "נועה ינאי · נציג/ת משרד האוצרמשרד האוצר – אגף התקציבים (דמה) · סונכרן 04:14נשמרי"
   },
   {
     "name": "Treasury cannot open a legislative item",
@@ -76,6 +76,11 @@
   },
   {
     "name": "sign-out removes the stored session",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "sign-out keeps the demo workspace of the same origin",
     "ok": true,
     "detail": ""
   },
