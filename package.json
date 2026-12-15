@@ -14,9 +14,19 @@
     "build:gas": "node scripts/build-gas.mjs",
     "start:server": "node server/dist/main.mjs",
     "check-data": "node scripts/check-data.mjs",
-    "prepare": "git config core.hooksPath .githooks || true"
+    "prepare": "git config core.hooksPath .githooks || true",
+    "build:edge": "rolldown src/edge/entry.ts --platform browser --minify --format esm --file supabase/functions/l360-api/_core.mjs",
+    "build:supabase": "npm run build:edge && VITE_RUNTIME=supabase vite build --outDir dist-supabase",
+    "setup:supabase": "node scripts/setup-supabase.mjs",
+    "dev:supabase": "node scripts/setup-supabase.mjs --dev",
+    "test:supabase": "supabase db reset && npm run build:edge && node --test --test-concurrency=1 qa/supabase/*.test.mjs",
+    "verify:supabase": "node scripts/check-environment.mjs",
+    "seed:supabase": "node scripts/seed-demo.mjs",
+    "backup:supabase": "node scripts/backup.mjs",
+    "restore:supabase": "node scripts/restore.mjs"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.120.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
@@ -28,6 +38,7 @@
     "@vitejs/plugin-react": "^6.3.1",
     "axe-core": "^4.14.1",
     "jsdom": "^31.2.0",
+    "supabase": "^3.6.0",
     "typescript": "^7.0.2",
     "vite": "^8.4.2",
     "vitest": "^5.1.2"
