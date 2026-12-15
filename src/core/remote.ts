@@ -11,10 +11,19 @@ import type { AuditEntry, Person, TableName, Tables } from './types';
 
 export interface Transport { send(op: Op): Promise<OpResult> }
 
+/** One field of a write that lost an optimistic-concurrency race: what the user started from, what the server holds now, what they tried. */
+export interface ConflictField { field: string; original: unknown; server: unknown; attempted: unknown }
+export interface ConflictInfo { table: TableName; id: string; fields: ConflictField[]; patch: Record<string, unknown> }
+
+/** Saving state shown in the header (always as a word, never by colour alone). */
+export interface SyncState { pending: number; lastSyncAt?: string; error?: { type: string; message: string } }
+
 export interface RemoteOptions {
   today: string;
-  onError?: (message: string) => void;
+  onError?: (message: string, type?: string) => void;
   onSync?: (pending: number) => void;
+  onState?: (s: SyncState) => void;
+  onConflict?: (c: ConflictInfo) => void;
 }
 
 /** Fetch transport for the HTTP runtime (Cloud Run behind IAP: the identity comes from the proxy, not from us). */
@@ -42,7 +51,10 @@ export class RemoteRepository implements Repository {
   private pending = 0;
   /** Local (optimistic) audit ids → the ids the server assigned, so "undo" from a toast reaches the server. */
   private auditMap = new Map<string, string[]>();
+  private state: SyncState = { pending: 0 };
   me!: Person;
+  /** Extra identity facts the Supabase runtime returns (organisation). */
+  meta: Record<string, unknown> = {};
 
   private constructor(private transport: Transport, private opts: RemoteOptions) {}
 
@@ -60,25 +72,49 @@ export class RemoteRepository implements Repository {
     const res = await this.transport.send({ kind: 'snapshot' });
     if (!res.ok) throw new Error(res.error.message);
     this.me = res.me;
+    const { org_id, org_name } = res as unknown as Record<string, unknown>;
+    this.meta = { org_id, org_name };
     if (res.today) this.opts.today = res.today;
     this.mirror = new MemoryRepository(res.data!, { today: this.opts.today }, res.audit ?? []);
+    this.state = { ...this.state, lastSyncAt: new Date().toISOString() };
     this.emit();
   }
 
   /** Resolves when every queued write has been answered (used by tests and before navigation). */
   flush() { return this.queue; }
 
-  private push(op: Op, localIds = this.mirror.lastAuditIds()) {
+  get pendingWrites() { return this.pending; }
+
+  /** Re-read the server snapshot when nothing is waiting to be sent (Realtime event, tab focus). */
+  async refreshIfIdle() {
+    if (this.pending > 0) return;
+    try { await this.refresh(); this.setState({ lastSyncAt: new Date().toISOString(), error: undefined }); }
+    catch (e) { this.setState({ error: { type: 'network', message: e instanceof Error ? e.message : String(e) } }); }
+  }
+
+  private setState(patch: Partial<SyncState>) {
+    this.state = { ...this.state, ...patch, pending: this.pending };
+    this.opts.onState?.(this.state);
+  }
+
+  private push(op: Op, localIds = this.mirror.lastAuditIds(), original?: Record<string, unknown>) {
     this.pending++;
     this.opts.onSync?.(this.pending);
+    this.setState({});
     this.queue = this.queue.then(async () => {
       let res: OpResult;
-      try { res = await this.transport.send(op); } catch (e) { res = { ok: false, error: { type: 'error', message: e instanceof Error ? e.message : String(e) } }; }
-      if (!res.ok) this.opts.onError?.(res.error.message);
+      try { res = await this.transport.send(op); } catch (e) { res = { ok: false, error: { type: 'network', message: e instanceof Error ? e.message : String(e) } }; }
+      if (!res.ok) this.opts.onError?.(res.error.message, res.error.type);
       else if (res.auditIds) localIds.forEach((id) => this.auditMap.set(id, res.auditIds!));
-      try { await this.refresh(); } catch (e) { this.opts.onError?.(e instanceof Error ? e.message : String(e)); }
+      try { await this.refresh(); } catch (e) { this.opts.onError?.(e instanceof Error ? e.message : String(e), 'network'); }
+      if (!res.ok && res.error.type === 'conflict' && op.kind === 'update') {
+        const server = this.mirror.get(op.table, op.id) as unknown as Record<string, unknown> | undefined;
+        const fields = Object.keys(op.patch).map((f) => ({ field: f, original: original?.[f], server: server?.[f], attempted: op.patch[f] }));
+        this.opts.onConflict?.({ table: op.table, id: op.id, fields, patch: op.patch });
+      }
       this.pending--;
       this.opts.onSync?.(this.pending);
+      this.setState(res.ok ? { lastSyncAt: new Date().toISOString(), error: undefined } : { error: { type: res.error.type, message: res.error.message } });
     });
   }
 
@@ -89,8 +125,9 @@ export class RemoteRepository implements Repository {
   lastAuditIds() { return this.mirror.lastAuditIds(); }
 
   update<T extends TableName>(table: T, id: string, patch: Partial<RowOf<T>>, expectedVersion: number, actor: Person, via: AuditEntry['via'] = 'direct') {
+    const original = { ...(this.mirror.get(table, id) as unknown as Record<string, unknown> | undefined) };
     const row = this.mirror.update(table, id, patch, expectedVersion, actor, via);
-    this.push({ kind: 'update', table, id, patch: patch as Record<string, unknown>, expectedVersion, via });
+    this.push({ kind: 'update', table, id, patch: patch as Record<string, unknown>, expectedVersion, via }, undefined, original);
     this.emit();
     return row;
   }

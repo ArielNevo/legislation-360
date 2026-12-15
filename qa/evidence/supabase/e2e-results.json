@@ -1,0 +1,87 @@
+[
+  {
+    "name": "login screen has no sign-up",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "wrong password refused with a Hebrew message",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "header shows person, role and organisation",
+    "ok": true,
+    "detail": "נועה אלמוג · מתכלל חוק ההסדריםמשרד המשפטים (דמה) · סונכרן 03:14נשמריציאה"
+  },
+  {
+    "name": "saving state shown as the word \"נשמר\"",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "no role switcher in the shared runtime",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "every localStorage key starts with l360.",
+    "ok": true,
+    "detail": "l360.welcome.done,l360.auth,l360.snapshots"
+  },
+  {
+    "name": "conflict dialog opens with original / server / attempted values",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "after \"keep server\", the server value is shown",
+    "ok": true,
+    "detail": "agreed"
+  },
+  {
+    "name": "Realtime: another user's change appears without reload (no polling)",
+    "ok": true,
+    "detail": "ok=true before=agreed target=objects"
+  },
+  {
+    "name": "admin creates an account and sees a one-time temporary password",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "first sign-in requires a new password",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "after changing the password the invitee reaches the app",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "a deactivated account cannot sign in",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Treasury user is shown with the Treasury organisation",
+    "ok": true,
+    "detail": "נועה ינאי · נציג/ת משרד האוצרמשרד האוצר – אגף התקציבים (דמה) · סונכרן 03:14נשמרי"
+  },
+  {
+    "name": "Treasury cannot open a legislative item",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "sign-out removes the stored session",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "no uncaught page errors",
+    "ok": true,
+    "detail": ""
+  }
+]

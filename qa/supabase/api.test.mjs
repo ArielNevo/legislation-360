@@ -87,13 +87,13 @@ test('write is versioned, audited in the same transaction, and a stale write get
   const s = await api('moj_lead', { kind: 'snapshot' });
   const item = s.body.data.legislative_items[0];
   const before = (await admin.rpc('l360_status')).data.audit;
-  const ok = await api('moj_lead', { kind: 'update', table: 'legislative_items', id: item.id, patch: { notes: 'עדכון בדיקה 1' }, expectedVersion: item.version });
+  const ok = await api('moj_lead', { kind: 'update', table: 'legislative_items', id: item.id, patch: { title: 'עדכון בדיקה 1' }, expectedVersion: item.version });
   assert.equal(ok.status, 200, JSON.stringify(ok.body));
   assert.equal(ok.body.row.version, item.version + 1);
   const after = (await admin.rpc('l360_status')).data.audit;
   assert.ok(after > before, 'audit rows were written');
   // Second user still holds the old version → conflict, nothing written.
-  const stale = await api('moj_lead', { kind: 'update', table: 'legislative_items', id: item.id, patch: { notes: 'עדכון ישן' }, expectedVersion: item.version });
+  const stale = await api('moj_lead', { kind: 'update', table: 'legislative_items', id: item.id, patch: { title: 'עדכון ישן' }, expectedVersion: item.version });
   assert.equal(stale.status, 409);
   assert.equal(stale.body.error.type, 'conflict');
   assert.equal((await admin.rpc('l360_status')).data.audit, after, 'a refused write leaves no audit');
@@ -102,9 +102,9 @@ test('write is versioned, audited in the same transaction, and a stale write get
 test('permissions are enforced on the server (referent cannot edit an item that is not theirs; treasury cannot touch items)', async () => {
   const s = await api('moj_lead', { kind: 'snapshot' });
   const foreign = s.body.data.legislative_items.find((i) => i.lead_referent_id !== 'p04');
-  const r = await api('moj_referent', { kind: 'update', table: 'legislative_items', id: foreign.id, patch: { notes: 'x' }, expectedVersion: foreign.version });
+  const r = await api('moj_referent', { kind: 'update', table: 'legislative_items', id: foreign.id, patch: { title: 'x' }, expectedVersion: foreign.version });
   assert.equal(r.status, 403);
-  const t = await api('treasury', { kind: 'update', table: 'legislative_items', id: foreign.id, patch: { notes: 'x' }, expectedVersion: foreign.version });
+  const t = await api('treasury', { kind: 'update', table: 'legislative_items', id: foreign.id, patch: { title: 'x' }, expectedVersion: foreign.version });
   assert.ok([403, 422].includes(t.status));
 });
 
@@ -112,7 +112,7 @@ test('idempotency key: a retried write is applied once', async () => {
   const s = await api('moj_lead', { kind: 'snapshot' });
   const item = s.body.data.legislative_items[1];
   const key = `test-${crypto.randomUUID()}`;
-  const op = { kind: 'update', table: 'legislative_items', id: item.id, patch: { notes: 'חזרתיות' }, expectedVersion: item.version };
+  const op = { kind: 'update', table: 'legislative_items', id: item.id, patch: { title: 'חזרתיות' }, expectedVersion: item.version };
   const a = await api('moj_lead', op, { 'idempotency-key': key });
   const b = await api('moj_lead', op, { 'idempotency-key': key });
   assert.equal(a.status, 200);
@@ -174,7 +174,7 @@ test('true concurrency: 5 simultaneous writes with the same version → exactly 
   const s = await api('moj_lead', { kind: 'snapshot' });
   const item = s.body.data.legislative_items[2];
   const results = await Promise.all([1, 2, 3, 4, 5].map((n) =>
-    api('moj_lead', { kind: 'update', table: 'legislative_items', id: item.id, patch: { notes: `מקבילי ${n}` }, expectedVersion: item.version })));
+    api('moj_lead', { kind: 'update', table: 'legislative_items', id: item.id, patch: { title: `מקבילי ${n}` }, expectedVersion: item.version })));
   const codes = results.map((r) => r.status).sort();
   assert.equal(codes.filter((c) => c === 200).length, 1, `codes: ${codes}`);
   assert.equal(codes.filter((c) => c === 409).length, 4, `codes: ${codes}`);
