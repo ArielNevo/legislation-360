@@ -14,7 +14,7 @@ export function sbEnv({ allowRemote = false } = {}) {
     if (!secret) throw new Error('SUPABASE_SECRET_KEY is not set in this shell (set it from your password manager; never commit it).');
     return { url, secret, publishable: process.env.SUPABASE_PUBLISHABLE_KEY, remote: true };
   }
-  const out = execSync('supabase status -o json', { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], env: { ...process.env, SUPABASE_TELEMETRY_DISABLED: '1', DO_NOT_TRACK: '1' } });
+  const out = execSync('supabase status -o json', { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], env: { ...process.env, PATH: `${process.cwd()}/node_modules/.bin:${process.env.PATH}`, SUPABASE_TELEMETRY_DISABLED: '1', DO_NOT_TRACK: '1' } });
   const j = JSON.parse(out.slice(out.indexOf('{')));
   return { url: j.API_URL, secret: j.SERVICE_ROLE_KEY ?? j.SECRET_KEY, publishable: j.PUBLISHABLE_KEY ?? j.ANON_KEY, dbUrl: j.DB_URL, remote: false };
 }

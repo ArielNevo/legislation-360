@@ -26,6 +26,13 @@ before(async () => {
   ({ env, creds } = await seed({ quiet: true }));
   assert.equal(env.remote, false, 'tests run against the local stack only');
   admin = createClient(env.url, env.secret, { auth: { persistSession: false, autoRefreshToken: false } });
+  // After `supabase db reset` the services restart: wait until auth and the function answer normally.
+  for (let i = 0; i < 60; i++) {
+    const h = await fetch(`${env.url}/auth/v1/health`, { headers: { apikey: env.publishable } }).catch(() => null);
+    const f = await fetch(FN(), { method: 'POST', headers: { apikey: env.publishable }, body: '{}' }).catch(() => null);
+    if (h?.ok && f?.status === 401) break;
+    await new Promise((r) => setTimeout(r, 1000));
+  }
   for (const k of Object.keys(creds)) await login(k);
 });
 

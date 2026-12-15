@@ -1,0 +1,20 @@
+{
+  "at": "2026-12-15T01:16:38.853Z",
+  "dataset": {
+    "records": 10000,
+    "decisions": 1000,
+    "audit": 100004,
+    "db_mb": 44.3
+  },
+  "snapshot_ms": {
+    "p50": 319,
+    "p95": 328
+  },
+  "snapshot_kb": 3382,
+  "audit_rows_in_snapshot": 5000,
+  "write_ms": {
+    "p50": 282,
+    "p95": 321
+  },
+  "note": "Local stack on a 4-vCPU container; hosted Free plan latency will differ (network + shared compute). Edge Function CPU limit is 2 s per request."
+}

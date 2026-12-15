@@ -17,7 +17,13 @@ export async function seed({ withUsers = true, quiet = false } = {}) {
   const env = sbEnv({ allowRemote: true });
   const sb = createClient(env.url, env.secret, { auth: { persistSession: false, autoRefreshToken: false } });
   const { buildSeed } = await tsImport('src/seed/seed.ts');
-  const st = await sb.rpc('l360_status');
+  // Right after `supabase db reset` the API restarts; wait for it (up to a minute).
+  let st;
+  for (let i = 0; i < 60; i++) {
+    st = await sb.rpc('l360_status').catch((e) => ({ error: e }));
+    if (!st.error) break;
+    await new Promise((r) => setTimeout(r, 1000));
+  }
   if (st.error) throw new Error(st.error.message);
   if (st.data.records > 0) { if (!quiet) console.log(`records already present (${st.data.records}); business data not re-seeded`); }
   else {

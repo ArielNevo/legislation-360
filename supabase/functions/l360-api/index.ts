@@ -7,7 +7,14 @@ import { createClient, serveApi, DbConflict, DbDuplicate } from './_core.mjs';
 type Deps = any;
 
 const URL_ = Deno.env.get('SUPABASE_URL')!;
-const KEY = Deno.env.get('SUPABASE_SECRET_KEY') ?? Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+// Hosted projects expose the new secret keys as a JSON dictionary (SUPABASE_SECRET_KEYS); the legacy service_role key is the fallback.
+function serverKey(): string {
+  try { const k = JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS') ?? '{}').default; if (k) return k; } catch { /* fall through */ }
+  const legacy = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+  if (!legacy) throw new Error('No server key in the function environment');
+  return legacy;
+}
+const KEY = serverKey();
 const ORIGINS = (Deno.env.get('L360_ALLOWED_ORIGINS') ?? 'http://127.0.0.1:5173,http://localhost:5173,http://127.0.0.1:4180,http://localhost:4180')
   .split(',').map((s) => s.trim()).filter(Boolean);
 const MAX_BODY = 300_000;
@@ -29,7 +36,8 @@ async function rpc<T>(fn: string, args: Record<string, unknown> = {}): Promise<T
 const deps: Deps = {
   db: {
     profile: (u) => rpc('l360_profile', { p_user: u }),
-    snapshot: () => rpc('l360_snapshot', {}),
+    // The 5,000 most recent audit entries travel with each request (history + undo); older ones stay in the DB (export, admin).
+    snapshot: () => rpc('l360_snapshot', { p_audit_limit: 5000 }),
     apply: (a) => rpc('l360_apply', { p_changes: a.changes, p_audit: a.audit, p_user: a.user, p_org: a.org, p_correlation: a.correlation, p_idem: a.idem ?? null, p_result: a.result ?? null }),
     idempotent: (k, u) => rpc('l360_idempotent', { p_idem: k, p_user: u }),
     adminUsers: () => rpc('l360_admin_users'),

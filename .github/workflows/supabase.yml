@@ -1,0 +1,53 @@
+name: Supabase (local stack)
+# Runs the Supabase runtime end to end on a throw-away LOCAL stack inside the runner: migrations from code,
+# migration lint, RLS + multi-user integration tests, the client build and a bundle security check.
+# It never connects to a remote project and needs no secrets. Remote migrations/deploys are a manual,
+# owner-approved step (docs/DEPLOYMENT.md) and are intentionally not automated here.
+on:
+  pull_request:
+    paths: ['supabase/**', 'src/**', 'qa/supabase/**', 'scripts/**', 'package*.json', '.github/workflows/supabase.yml']
+  push:
+    branches-ignore: [main]
+    paths: ['supabase/**', 'src/core/**', 'src/auth/**', 'qa/supabase/**', '.github/workflows/supabase.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: supabase-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  local-stack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SUPABASE_TELEMETRY_DISABLED: '1'
+      DO_NOT_TRACK: '1'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --ignore-scripts
+      - name: Start local Supabase (minimal services)
+        run: npx supabase start -x logflare,vector,studio,mailpit,imgproxy,storage-api,supavisor,postgres-meta
+      - name: Migrations from code + lint
+        run: |
+          npx supabase db reset
+          npx supabase db lint --level warning --fail-on error
+      - run: npm run build:edge
+      - name: Serve the Edge Function
+        run: |
+          nohup npx supabase functions serve --no-verify-jwt > fn.log 2>&1 &
+          for i in $(seq 1 60); do grep -q "Serving functions" fn.log && break; sleep 2; done
+      - name: RLS + multi-user integration tests
+        run: npm run test:supabase
+      - name: Environment checks (signup off, default deny, CORS/origin)
+        run: node scripts/check-environment.mjs
+      - name: Build the Supabase client against the local stack + bundle security check
+        run: |
+          URL=$(npx supabase status -o json | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const j=JSON.parse(s.slice(s.indexOf('{')));console.log(j.API_URL+' '+j.PUBLISHABLE_KEY)})")
+          VITE_SUPABASE_URL=${URL% *} VITE_SUPABASE_PUBLISHABLE_KEY=${URL#* } npm run build:supabase
+          nohup npx vite preview --outDir dist-supabase --port 4180 --strictPort > preview.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:4180/ >/dev/null && break; sleep 1; done
+          node scripts/verify-deployment.mjs
+      - if: failure()
+        run: tail -100 fn.log || true

@@ -72,7 +72,7 @@ create or replace function public.l360_apply(p_changes jsonb, p_audit jsonb, p_u
                                              p_source text default 'web')
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
-  c jsonb; n integer; v integer; tbls text[] := '{}';
+  c jsonb; n integer; v integer; tbls text[] := '{}'::text[];
 begin
   if p_idem is not null then
     perform 1 from app.idempotency where key = p_idem;

@@ -11,7 +11,7 @@ fs.mkdirSync(OUT, { recursive: true });
 const results = [];
 const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok, detail: String(detail) }); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? ' — ' + detail : ''}`); };
 
-const env = { ...process.env, SUPABASE_TELEMETRY_DISABLED: '1', DO_NOT_TRACK: '1' };
+const env = { ...process.env, PATH: `${process.cwd()}/node_modules/.bin:${process.env.PATH}`, SUPABASE_TELEMETRY_DISABLED: '1', DO_NOT_TRACK: '1' };
 execSync('supabase db reset', { stdio: 'ignore', env });
 execSync('node scripts/seed-demo.mjs', { stdio: 'ignore', env });
 const users = JSON.parse(fs.readFileSync('.supabase-local/users.json', 'utf8'));
