@@ -8,7 +8,7 @@ on:
     paths: ['supabase/**', 'src/**', 'qa/supabase/**', 'scripts/**', 'package*.json', '.github/workflows/supabase.yml']
   push:
     branches-ignore: [main]
-    paths: ['supabase/**', 'src/core/**', 'src/auth/**', 'qa/supabase/**', '.github/workflows/supabase.yml']
+    paths: ['supabase/**', 'src/**', 'qa/supabase/**', 'scripts/**', 'package*.json', '.github/workflows/supabase.yml']
   workflow_dispatch:
 permissions:
   contents: read
