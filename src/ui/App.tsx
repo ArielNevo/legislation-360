@@ -9,6 +9,8 @@ import { useStore, useTables } from './store';
 import { Feedback } from './Feedback';
 import { Study } from './Study';
 import { Welcome } from './Welcome';
+const SyncStatus = lazy(() => import('./SyncStatus').then((m) => ({ default: m.SyncStatus })));
+const ConflictDialog = lazy(() => import('./SyncStatus').then((m) => ({ default: m.ConflictDialog })));
 import { Dashboard } from './screens/Dashboard';
 import { MyWork } from './screens/MyWork';
 import { Items } from './screens/Items';
@@ -159,10 +161,10 @@ export function App() {
                 </div>
               );
             })}
-            <p className="side-foot">שינויים נשמרים בדפדפן הזה בלבד. אפשר לאפס את נתוני הדמה במסך הניהול.</p>
+            <p className="side-foot">{runtime === 'memory' ? 'שינויים נשמרים בדפדפן הזה בלבד. אפשר לאפס את נתוני הדמה במסך הניהול.' : 'שינויים נשמרים בשרת המשותף. כל פעולה נבדקת בשרת ונרשמת ביומן השינויים.'}</p>
           </nav>
           <span className="spacer" />
-          <span className="today-chip" title="סביבת הדגמה עם נתוני דמה"><span className="env-dot" aria-hidden /><span className="lbl">הדגמה · </span><span className="num">{fmtDate(today)}</span></span>
+          <span className="today-chip" title="סביבת הדגמה עם נתוני דמה"><span className="env-dot" aria-hidden /><span className="lbl">{runtime === 'memory' ? 'הדגמה' : 'פיילוט'} · </span><span className="num">{fmtDate(today)}</span></span>
           {runtime === 'memory' ? (
           <label className="who">
             <span className="sr-only">צפייה בתור</span>
@@ -173,7 +175,7 @@ export function App() {
               </optgroup>)}
             </select>
           </label>
-          ) : <span className="who-static">{me.name} · {ROLE_LABELS[me.role]}</span>}
+          ) : runtime === 'supabase' ? <Suspense fallback={null}><SyncStatus me={me} /></Suspense> : <span className="who-static">{me.name} · {ROLE_LABELS[me.role]}</span>}
           {gateEnabled() && <button className="ghost sm" onClick={() => { signOut(); location.reload(); }}>יציאה</button>}
         </div>
         {area && areaSub.length > 1 && (
@@ -195,6 +197,7 @@ export function App() {
         </Suspense>
       </div></main>
       {!study && <Welcome landing={LANDING} />}
+      {runtime === 'supabase' && <Suspense fallback={null}><ConflictDialog /></Suspense>}
       <Feedback screen={isItem ? 'item' : isDecision ? 'decision' : match.key} />
       <div className="toasts" aria-live="polite">
         {toasts.map((x) => (

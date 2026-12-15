@@ -4,13 +4,13 @@ import type { Person, Tables } from '../core/types';
 import { buildSeed, SEED_VERSION } from '../seed/seed';
 import { DEMO_TODAY } from '../config/settings';
 import { loadDb, resetDb, saveDb } from '../core/persist';
-import { readJSON, writeJSON } from '../core/storage';
+import { readJSON, writeJSON, setPrefSink, SYNCED_PREF_KEYS } from '../core/storage';
 import { track, type TelemetryEvent } from '../core/telemetry';
-import { RemoteRepository, gasTransport, httpTransport } from '../core/remote';
+import { RemoteRepository, gasTransport, httpTransport, type ConflictInfo, type SyncState } from '../core/remote';
 
-/** Which runtime this build talks to: memory (demo, default) · gas (pilot) · http (production). */
-export type Runtime = 'memory' | 'gas' | 'http';
-export const RUNTIME: Runtime = (['gas', 'http'] as const).find((r) => r === import.meta.env.VITE_RUNTIME) ?? 'memory';
+/** Which runtime this build talks to: memory (demo, default) · gas (pilot) · http (production) · supabase (shared pilot). */
+export type Runtime = 'memory' | 'gas' | 'http' | 'supabase';
+export const RUNTIME: Runtime = (['gas', 'http', 'supabase'] as const).find((r) => r === import.meta.env.VITE_RUNTIME) ?? 'memory';
 
 export interface Toast { id: number; text: string; err?: boolean; undo?: string[] }
 
@@ -38,6 +38,21 @@ let serverMe: Person | undefined;
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
 let remoteError: ((m: string) => void) | undefined;
 
+// Saving state and the latest unresolved conflict (remote runtimes). Small external stores so the header re-renders alone.
+let syncState: SyncState = { pending: 0 };
+let conflict = null as ConflictInfo | null;
+let online = typeof navigator === 'undefined' ? true : navigator.onLine;
+const syncListeners = new Set<() => void>();
+const emitSync = () => syncListeners.forEach((f) => f());
+const subSync = (cb: () => void) => { syncListeners.add(cb); return () => { syncListeners.delete(cb); }; };
+let syncSnap = { state: syncState, online, conflict };
+const getSync = () => (syncSnap.state === syncState && syncSnap.online === online && syncSnap.conflict === conflict ? syncSnap : (syncSnap = { state: syncState, online, conflict }));
+/** Saving state for the header: pending writes, last successful sync, last error, network, open conflict. */
+export function useSync() { return useSyncExternalStore(subSync, getSync); }
+export function clearConflict() { conflict = null; emitSync(); }
+/** Organisation of the signed-in account (Supabase runtime). */
+export let account: { org_id?: string; org_name?: string } = {};
+
 export async function initRuntime(): Promise<void> {
   if (RUNTIME === 'memory') {
     const initial = loadDb(buildSeed, SEED_VERSION);
@@ -50,15 +65,42 @@ export async function initRuntime(): Promise<void> {
       },
     }, initial.audit);
   } else {
-    const r = await RemoteRepository.connect(RUNTIME === 'gas' ? gasTransport() : httpTransport(), {
+    // The Supabase client is loaded only in that runtime, so the public demo bundle stays small.
+    const sbm = RUNTIME === 'supabase' ? await import('../auth/supabase') : undefined;
+    const transport = RUNTIME === 'gas' ? gasTransport() : sbm ? sbm.supabaseTransport() : httpTransport();
+    const r = await RemoteRepository.connect(transport, {
       today: import.meta.env.VITE_APP_TODAY ?? DEMO_TODAY,
-      onError: (m) => remoteError?.(m),
+      // A conflict opens the comparison dialog instead of a toast.
+      onError: (m, type) => { if (type !== 'conflict') remoteError?.(m); },
+      onState: (st) => { syncState = st; emitSync(); },
+      onConflict: (c) => { conflict = c; emitSync(); },
     });
     serverMe = r.me;
     appToday = r.today;
+    account = r.meta as typeof account;
+    syncState = { pending: 0, lastSyncAt: new Date().toISOString() };
     repo = r;
+    if (sbm) wireSupabase(r, sbm);
   }
   repo.subscribe(() => { tick++; });
+}
+
+/** Sync without polling: Realtime change-feed events and tab focus trigger a re-read; online/offline is tracked; unsaved work is protected. */
+function wireSupabase(r: RemoteRepository, { loadPrefs, savePrefs, subscribeChanges }: typeof import('../auth/supabase')) {
+  let t: ReturnType<typeof setTimeout> | undefined;
+  const soon = () => { clearTimeout(t); t = setTimeout(() => void r.refreshIfIdle(), 600); };
+  try { subscribeChanges(soon); } catch { /* Realtime unavailable: focus refresh still works */ }
+  addEventListener('focus', soon);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') soon(); });
+  addEventListener('online', () => { online = true; emitSync(); soon(); });
+  addEventListener('offline', () => { online = false; emitSync(); });
+  addEventListener('beforeunload', (e) => { if (r.pendingWrites > 0) { e.preventDefault(); e.returnValue = ''; } });
+  // Personal preferences follow the user between computers.
+  void loadPrefs().then((p) => {
+    for (const k of SYNCED_PREF_KEYS) if (p[k] !== undefined) writeJSON(k, p[k]);
+    let pt: ReturnType<typeof setTimeout> | undefined;
+    setPrefSink((k, v) => { p[k] = v; clearTimeout(pt); pt = setTimeout(() => void savePrefs(p), 800); });
+  }).catch(() => undefined);
 }
 
 let tick = 0;

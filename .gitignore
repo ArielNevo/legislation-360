@@ -29,3 +29,13 @@ service-account*.json
 # Video working files (narration clips and raw captures)
 scripts/video/audio*/
 scripts/video/raw*/
+!.env.example
+# Supabase local state and generated bundles
+.supabase-local/
+supabase/.temp/
+supabase/.branches/
+supabase/functions/.env
+supabase/functions/l360-api/_core.mjs
+dist-supabase/
+backups/
+*.dump

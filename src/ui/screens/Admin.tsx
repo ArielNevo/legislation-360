@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { lazy, Suspense, useMemo, useState } from 'react';
 import { ROLE_LABELS } from '../../core/permissions';
 import { aiEnabled, setAiEnabled } from '../../core/ai';
 import { readTelemetry, usageSummary } from '../../core/telemetry';
@@ -13,15 +13,17 @@ import { FEEDBACK_KEY, type FeedbackEntry } from '../Feedback';
 import { STUDY_KEY, type StudyResult } from '../Study';
 import { hashParams } from './Items';
 
-type Tab = 'people' | 'audit' | 'settings' | 'usage' | 'mail' | 'data';
+type Tab = 'people' | 'audit' | 'settings' | 'usage' | 'mail' | 'data' | 'accounts';
+const Accounts = lazy(() => import('./Accounts'));
 
 export default function Admin() {
-  const { me } = useStore();
+  const { me, runtime } = useStore();
   const [tab, setTab] = useState<Tab>((hashParams().get('tab') as Tab) ?? (me.role === 'admin' ? 'people' : 'usage'));
   return (
     <>
       <PageHead eyebrow="ניהול" title="ניהול המערכת" lede={me.role === 'admin' ? 'אנשים ותפקידים, יומן שינויים, הגדרות, שימוש ומשוב, ונתוני הדמה.' : 'חלק מהמסכים כאן פתוחים לצפייה לכל התפקידים; שינויים — למנהל המערכת.'} />
-      <Tabs label="מסכי ניהול" value={tab} onChange={setTab} tabs={[['people', 'אנשים ותפקידים'], ['audit', 'יומן שינויים'], ['settings', 'הגדרות וספים'], ['usage', 'שימוש ומשוב'], ['mail', 'מייל הבוקר'], ['data', 'נתוני הדמה']]} />
+      <Tabs label="מסכי ניהול" value={tab} onChange={setTab} tabs={[...(runtime === 'supabase' && me.role === 'admin' ? [['accounts', 'חשבונות משתמשים'] as [Tab, string]] : []), ['people', 'אנשים ותפקידים'], ['audit', 'יומן שינויים'], ['settings', 'הגדרות וספים'], ['usage', 'שימוש ומשוב'], ['mail', 'מייל הבוקר'], ...(runtime === 'memory' ? [['data', 'נתוני הדמה'] as [Tab, string]] : [])]} />
+      {tab === 'accounts' && runtime === 'supabase' && me.role === 'admin' && <Suspense fallback={<p className="muted">טוען…</p>}><Accounts /></Suspense>}
       {tab === 'people' && <People />}
       {tab === 'audit' && <Audit />}
       {tab === 'settings' && <Settings />}

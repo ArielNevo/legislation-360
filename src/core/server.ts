@@ -15,7 +15,7 @@ export type Op =
   | { kind: 'delete'; table: TableName; id: string; expectedVersion: number }
   | { kind: 'undo'; auditIds: string[] };
 
-export type ErrorType = 'conflict' | 'permission' | 'validation' | 'bad_request' | 'unknown_user' | 'error';
+export type ErrorType = 'conflict' | 'permission' | 'validation' | 'bad_request' | 'unknown_user' | 'error' | 'network' | 'access_denied' | 'must_change_password' | 'unauthenticated';
 export type OpResult =
   | { ok: true; me: Person; data?: Tables; audit?: AuditEntry[]; row?: unknown; auditIds?: string[]; today?: string }
   | { ok: false; error: { type: ErrorType; message: string } };
