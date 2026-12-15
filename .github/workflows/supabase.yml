@@ -27,13 +27,14 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with: { node-version: 22, cache: npm }
       - run: npm ci --ignore-scripts
+      # The function bundle is git-ignored; supabase start reads it, so build it first.
+      - run: npm run build:edge
       - name: Start local Supabase (minimal services)
         run: npx supabase start -x logflare,vector,studio,mailpit,imgproxy,storage-api,supavisor,postgres-meta
       - name: Migrations from code + lint
         run: |
           npx supabase db reset
           npx supabase db lint --level warning --fail-on error
-      - run: npm run build:edge
       - name: Serve the Edge Function
         run: |
           nohup npx supabase functions serve --no-verify-jwt > fn.log 2>&1 &

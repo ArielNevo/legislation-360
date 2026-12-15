@@ -10,9 +10,9 @@ const env = { ...process.env, PATH: `${process.cwd()}/node_modules/.bin:${proces
 const run = (c) => { console.log(`$ ${c}`); execSync(c, { stdio: 'inherit', env }); };
 delete env.SUPABASE_URL; // local only
 
+run('npm run build:edge'); // supabase start reads the (git-ignored) function bundle
 run('supabase start -x logflare,vector,studio,mailpit,imgproxy,storage-api,supavisor,postgres-meta');
 run('supabase db reset');
-run('npm run build:edge');
 run('node scripts/seed-demo.mjs');
 const s = sbEnv();
 // .env.supabase.local is git-ignored (.env.*); it holds only the LOCAL URL and the local publishable key.
