@@ -1,5 +1,17 @@
 # Legislation 360 – working rules
 
+## Workflow for every task (owner's standing instructions)
+
+1. **Plan before executing.** Write a short plan first: goal, steps, files to touch, tests to run, risks. For anything beyond a trivial fix, present the plan before writing code.
+2. **Every new feature goes on a new branch** created from the up-to-date default branch (`feature/<short-name>`, `fix/<short-name>`, `chore/<short-name>`). Never develop directly on `main` or `dev`.
+3. **After developing, run e2e tests and regression tests:** the full existing suite plus the e2e flows that cover the change. Fix every failure before going on. Never report success that was not verified.
+4. **Run a security review** with the `security-review` skill on the branch's changes, and fix what it finds (or record why a finding is not applicable).
+5. **Then commit the changes** on the feature branch, with a clear message. Push, open a PR or merge only when asked. Merging to `main` still requires the owner's explicit UAT approval (see below).
+
+If a step cannot run (for example, a docs-only change has no tests), say so explicitly in the report instead of skipping it silently.
+
+## Project rules
+
 - Hebrew-first RTL UI. Status is always shown as a word, never by colour alone.
 - One codebase, three runtimes (memory / gas / http) behind the `Repository` interface in `src/core/repository.ts`.
 - Business logic is pure and unit-tested in `src/core`. Permissions are enforced inside the Repository, the UI only hides buttons.
